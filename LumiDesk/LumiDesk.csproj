@@ -48,9 +48,9 @@
     <Content Include="icon\QWeather-Icons-1.8.0\font\qweather-icons.css">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <None Include="secrets.json" Condition="Exists('secrets.json')">
+    <Content Include="secrets.json" Condition="Exists('secrets.json')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

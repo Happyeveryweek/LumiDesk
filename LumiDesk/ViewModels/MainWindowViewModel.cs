@@ -725,34 +725,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         CloseShortcutAddMenus();
 
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Filter = "所有文件 (*.*)|*.*|应用程序 (*.exe)|*.exe|快捷方式 (*.lnk)|*.lnk",
-            Title = "选择要添加的文件或程序"
-        };
-
-        if (dialog.ShowDialog() != true)
+        var path = ShortcutPickDialogHelper.PickFile();
+        if (string.IsNullOrWhiteSpace(path))
         {
             return;
         }
 
-        var path = dialog.FileName;
-        var name = Path.GetFileNameWithoutExtension(path);
-        if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
-        {
-            name = Path.GetFileNameWithoutExtension(path);
-        }
-
-        _ = CreateShortcutAndReloadAsync(new ShortcutItem
-        {
-            Name = name,
-            Path = path,
-            Type = path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
-                   path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)
-                ? ShortcutType.Application
-                : ShortcutType.File,
-            SortOrder = Shortcuts.Count
-        });
+        _ = CreateShortcutAndReloadAsync(ShortcutPathHelper.CreateFromPath(path, Shortcuts.Count));
     }
 
     [RelayCommand]

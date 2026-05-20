@@ -63,6 +63,9 @@ Name: "{localappdata}\LumiDesk\cache"
 Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Excludes: "icon\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Package the complete icon assets from the project source directory.
 Source: "{#MyAppIconSourceDir}\*"; DestDir: "{app}\icon"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Package secrets.json (built-in default API credentials, not tracked in git).
+; This file must exist in the project source directory before packaging.
+Source: "LumiDesk\secrets.json"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\icon\{#MyAppIconName}"

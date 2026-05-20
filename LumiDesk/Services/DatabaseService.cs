@@ -141,8 +141,8 @@ public class DatabaseService : IDatabaseService
             { "Hotkey", "Ctrl+Alt+Space" },
             { "WeatherApiKey", "" },
             { "WeatherApiHost", "" },
-            { WeatherApiDefaults.DefaultApiKeySettingKey, "frezMQAzypvyQe+uLlNbjEl/I6tBXXfOjrrXocjSxl0q54zFSJIOJvYobLkAMgeisDIBmVPwfb2lYUKZforTaQ==" },
-            { WeatherApiDefaults.DefaultApiHostSettingKey, "2WaLqNYbXge5eJBCj8h3hVh/MfarTTXf5wcVU+ExO5WeGYqs7ApkxwRVY9x9Tmf/" },
+            { WeatherApiDefaults.DefaultApiKeySettingKey, WeatherApiDefaults.BuiltInApiKeyEncrypted },
+            { WeatherApiDefaults.DefaultApiHostSettingKey, WeatherApiDefaults.BuiltInApiHostEncrypted },
             { "ShortcutMaxCount", "9" }
         };
 
@@ -189,19 +189,28 @@ public class DatabaseService : IDatabaseService
     {
         var defaults = new Dictionary<string, string>
         {
-            { WeatherApiDefaults.DefaultApiKeySettingKey, "frezMQAzypvyQe+uLlNbjEl/I6tBXXfOjrrXocjSxl0q54zFSJIOJvYobLkAMgeisDIBmVPwfb2lYUKZforTaQ==" },
-            { WeatherApiDefaults.DefaultApiHostSettingKey, "2WaLqNYbXge5eJBCj8h3hVh/MfarTTXf5wcVU+ExO5WeGYqs7ApkxwRVY9x9Tmf/" }
+            { WeatherApiDefaults.DefaultApiKeySettingKey, WeatherApiDefaults.BuiltInApiKeyEncrypted },
+            { WeatherApiDefaults.DefaultApiHostSettingKey, WeatherApiDefaults.BuiltInApiHostEncrypted }
         };
 
         foreach (var setting in defaults)
         {
-            var command = connection.CreateCommand();
-            command.CommandText = @"
+            var insertCommand = connection.CreateCommand();
+            insertCommand.CommandText = @"
                 INSERT OR IGNORE INTO Settings (Key, Value)
                 VALUES (@key, @value)";
-            command.Parameters.AddWithValue("@key", setting.Key);
-            command.Parameters.AddWithValue("@value", setting.Value);
-            await command.ExecuteNonQueryAsync();
+            insertCommand.Parameters.AddWithValue("@key", setting.Key);
+            insertCommand.Parameters.AddWithValue("@value", setting.Value);
+            await insertCommand.ExecuteNonQueryAsync();
+
+            var updateCommand = connection.CreateCommand();
+            updateCommand.CommandText = @"
+                UPDATE Settings
+                SET Value = @value
+                WHERE Key = @key AND (Value IS NULL OR trim(Value) = '')";
+            updateCommand.Parameters.AddWithValue("@key", setting.Key);
+            updateCommand.Parameters.AddWithValue("@value", setting.Value);
+            await updateCommand.ExecuteNonQueryAsync();
         }
     }
 

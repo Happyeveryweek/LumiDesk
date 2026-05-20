@@ -14,6 +14,29 @@ internal static class ConfigSecretProtector
         return SHA256.HashData(seed);
     }
 
+    public static string Encrypt(string plainText)
+    {
+        if (string.IsNullOrEmpty(plainText))
+        {
+            return string.Empty;
+        }
+
+        using var aes = Aes.Create();
+        aes.Key = DeriveKey();
+        aes.GenerateIV();
+        aes.Mode = CipherMode.CBC;
+        aes.Padding = PaddingMode.PKCS7;
+
+        var plain = Encoding.UTF8.GetBytes(plainText);
+        using var encryptor = aes.CreateEncryptor();
+        var cipher = encryptor.TransformFinalBlock(plain, 0, plain.Length);
+
+        var combined = new byte[aes.IV.Length + cipher.Length];
+        Buffer.BlockCopy(aes.IV, 0, combined, 0, aes.IV.Length);
+        Buffer.BlockCopy(cipher, 0, combined, aes.IV.Length, cipher.Length);
+        return Convert.ToBase64String(combined);
+    }
+
     public static string Decrypt(string cipherTextBase64)
     {
         if (string.IsNullOrWhiteSpace(cipherTextBase64))
