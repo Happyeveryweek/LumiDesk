@@ -52,8 +52,8 @@ public class WeatherService : IWeatherService, IDisposable
 
         try
         {
-            var locationId = await GetCityIdAsync(city, cancellationToken);
-            if (string.IsNullOrEmpty(locationId))
+            var location = await GetCityLocationAsync(city, cancellationToken);
+            if (location == null)
             {
                 if (notifyUser)
                 {
@@ -62,6 +62,8 @@ public class WeatherService : IWeatherService, IDisposable
 
                 return await GetCachedWeatherAsync();
             }
+
+            var locationId = location.Value.Id;
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -94,13 +96,14 @@ public class WeatherService : IWeatherService, IDisposable
             var forecastResult = JsonSerializer.Deserialize<QWeatherForecastResponse>(forecastResponse);
             var todayForecast = forecastResult?.Daily?.FirstOrDefault();
 
+            var airPath = $"/airquality/v1/current/{location.Value.Lat}/{location.Value.Lon}";
             var airResponse = await _apiClient.GetAsync(
-                "/v7/air/now",
-                $"location={locationId}",
+                airPath,
+                "",
                 cancellationToken,
                 legacyHost: "devapi.qweather.com",
-                legacyPath: "/v7/air/now");
-            var airResult = JsonSerializer.Deserialize<QWeatherAirResponse>(airResponse);
+                legacyPath: airPath);
+            var airResult = JsonSerializer.Deserialize<QWeatherAirQualityResponse>(airResponse);
 
             var info = new WeatherInfo
             {
@@ -109,7 +112,7 @@ public class WeatherService : IWeatherService, IDisposable
                 WeatherDesc = weatherResult.Now?.Text ?? "",
                 MaxTemp = FormatTemperature(todayForecast?.TempMax),
                 MinTemp = FormatTemperature(todayForecast?.TempMin),
-                AirQuality = FormatAirQuality(airResult?.Now?.Aqi, airResult?.Now?.Category),
+                AirQuality = FormatAirQuality(airResult),
                 Humidity = FormatHumidity(weatherResult.Now?.Humidity),
                 IconCode = weatherResult.Now?.Icon ?? "",
                 IconUri = string.Empty,
@@ -275,7 +278,7 @@ public class WeatherService : IWeatherService, IDisposable
         }
     }
 
-    private async Task<string?> GetCityIdAsync(string city, CancellationToken cancellationToken)
+    private async Task<(string Id, string Lat, string Lon)?> GetCityLocationAsync(string city, CancellationToken cancellationToken)
     {
         try
         {
@@ -289,7 +292,11 @@ public class WeatherService : IWeatherService, IDisposable
 
             if (result?.Code == "200" && result.Locations?.Count > 0)
             {
-                return result.Locations[0].Id;
+                var loc = result.Locations[0];
+                if (!string.IsNullOrEmpty(loc.Id) && !string.IsNullOrEmpty(loc.Lat) && !string.IsNullOrEmpty(loc.Lon))
+                {
+                    return (loc.Id, loc.Lat, loc.Lon);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -324,8 +331,24 @@ public class WeatherService : IWeatherService, IDisposable
         return string.IsNullOrWhiteSpace(value) ? "" : $"{value}°C";
     }
 
-    private static string FormatAirQuality(string? aqi, string? category)
+    private static string FormatAirQuality(QWeatherAirQualityResponse? response)
     {
+        if (response?.Indexes == null || response.Indexes.Count == 0)
+        {
+            return "";
+        }
+
+        var index = response.Indexes.FirstOrDefault(i => i.Code == "cn-mee")
+            ?? response.Indexes.FirstOrDefault(i => !string.IsNullOrWhiteSpace(i.AqiDisplay));
+
+        if (index == null)
+        {
+            return "";
+        }
+
+        var aqi = index.AqiDisplay ?? "";
+        var category = index.Category ?? "";
+
         if (string.IsNullOrWhiteSpace(aqi))
         {
             return "";
@@ -399,19 +422,31 @@ public class WeatherService : IWeatherService, IDisposable
         public string? TempMin { get; set; }
     }
 
-    private class QWeatherAirResponse
+    private class QWeatherAirQualityResponse
+    {
+        [JsonPropertyName("metadata")]
+        public QWeatherAirMetadata? Metadata { get; set; }
+
+        [JsonPropertyName("indexes")]
+        public List<QWeatherAirIndex>? Indexes { get; set; }
+    }
+
+    private class QWeatherAirMetadata
+    {
+        [JsonPropertyName("tag")]
+        public string? Tag { get; set; }
+    }
+
+    private class QWeatherAirIndex
     {
         [JsonPropertyName("code")]
         public string? Code { get; set; }
 
-        [JsonPropertyName("now")]
-        public QWeatherAirNow? Now { get; set; }
-    }
-
-    private class QWeatherAirNow
-    {
         [JsonPropertyName("aqi")]
-        public string? Aqi { get; set; }
+        public double? Aqi { get; set; }
+
+        [JsonPropertyName("aqiDisplay")]
+        public string? AqiDisplay { get; set; }
 
         [JsonPropertyName("category")]
         public string? Category { get; set; }
@@ -433,5 +468,11 @@ public class WeatherService : IWeatherService, IDisposable
 
         [JsonPropertyName("name")]
         public string? Name { get; set; }
+
+        [JsonPropertyName("lat")]
+        public string? Lat { get; set; }
+
+        [JsonPropertyName("lon")]
+        public string? Lon { get; set; }
     }
 }
