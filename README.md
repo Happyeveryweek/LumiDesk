@@ -27,7 +27,7 @@
 
 ---
 <p align="center">
-  <img src="images/lumidesk.png" alt="lumidesk" width="360">
+  <img src="images/lumidesk.png" alt="lumidesk" width="720">
 </p>
 
 ## 功能特性
