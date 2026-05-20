@@ -26,6 +26,9 @@
 所有数据存本地 SQLite，不上传云端，不联网也能用核心功能。
 
 ---
+<p align="center">
+  <img src="images/lumidesk.png" alt="lumidesk" width="360">
+</p>
 
 ## 功能特性
 
