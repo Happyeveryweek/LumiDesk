@@ -3,6 +3,7 @@ namespace LumiDesk.Services;
 public interface IStartupService
 {
     bool IsEnabled { get; }
-    void Enable();
-    void Disable();
+    bool Enable();
+    bool Disable();
+    void SyncWithSetting(bool shouldEnable);
 }

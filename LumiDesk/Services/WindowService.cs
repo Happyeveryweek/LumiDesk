@@ -15,7 +15,6 @@ public class WindowService : IWindowService
     public void SetTopMost(bool topMost)
     {
         if (_mainWindow == null) return;
-
         _mainWindow.Topmost = topMost;
     }
 
@@ -31,18 +30,42 @@ public class WindowService : IWindowService
     public void HideWindow()
     {
         if (_mainWindow == null) return;
-
         _mainWindow.Hide();
+    }
+
+    public void ToggleWindow()
+    {
+        if (_mainWindow == null) return;
+
+        if (_mainWindow.IsVisible)
+        {
+            HideWindow();
+        }
+        else
+        {
+            ShowWindow();
+        }
     }
 
     public void SetWidth(double width)
     {
         if (_mainWindow == null) return;
+        _mainWindow.Width = ClampPanelWidth(width);
+    }
 
-        if (width < 320) width = 320;
-        if (width > 520) width = 520;
+    public void AnimateWidth(double width, Action? onCompleted = null)
+    {
+        if (_mainWindow == null)
+        {
+            onCompleted?.Invoke();
+            return;
+        }
 
-        _mainWindow.Width = width;
+        UiAnimationHelper.AnimateDouble(
+            _mainWindow,
+            Window.WidthProperty,
+            ClampPanelWidth(width),
+            onCompleted: onCompleted);
     }
 
     public void SetOpacity(double opacity)
@@ -52,19 +75,20 @@ public class WindowService : IWindowService
         if (opacity < 0.6) opacity = 0.6;
         if (opacity > 1.0) opacity = 1.0;
 
-        var windowContainer = _mainWindow.FindName("WindowContainer") as FrameworkElement;
-        if (windowContainer != null)
+        if (_mainWindow.FindName("WindowContainer") is FrameworkElement windowContainer)
         {
             windowContainer.Opacity = opacity;
         }
     }
+
+    public double GetCurrentWidth() => _mainWindow?.ActualWidth ?? IWindowService.MinPanelWidth;
 
     public void SnapToEdge()
     {
         if (_mainWindow == null) return;
 
         var workArea = SystemParameters.WorkArea;
-        var snapThreshold = 20;
+        const double snapThreshold = 20;
 
         if (_mainWindow.Left < workArea.Left + snapThreshold)
         {
@@ -83,5 +107,12 @@ public class WindowService : IWindowService
         {
             _mainWindow.Top = workArea.Bottom - _mainWindow.Height;
         }
+    }
+
+    private static double ClampPanelWidth(double width)
+    {
+        if (width < IWindowService.MinPanelWidth) return IWindowService.MinPanelWidth;
+        if (width > IWindowService.MaxPanelWidth) return IWindowService.MaxPanelWidth;
+        return width;
     }
 }

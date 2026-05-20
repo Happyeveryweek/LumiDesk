@@ -5,6 +5,16 @@ namespace LumiDesk.Services;
 
 public class LayoutService : ILayoutService
 {
+    private static readonly string[] ModuleOrder = ["ClockWeather", "Shortcuts", "Todos", "Notes"];
+
+    private static readonly Dictionary<string, double> DefaultHeights = new()
+    {
+        ["ClockWeather"] = 150,
+        ["Shortcuts"] = 110,
+        ["Todos"] = 180,
+        ["Notes"] = 200
+    };
+
     private readonly ISettingsService _settingsService;
 
     public LayoutService(ISettingsService settingsService)
@@ -14,24 +24,23 @@ public class LayoutService : ILayoutService
 
     public string GetDefaultLayout()
     {
-        var defaultLayout = new List<WidgetLayout>
+        return JsonSerializer.Serialize(CreateDefaultLayout());
+    }
+
+    private static List<WidgetLayout> CreateDefaultLayout()
+    {
+        return ModuleOrder.Select((key, index) => new WidgetLayout
         {
-            new() { WidgetKey = "Clock", Order = 0, Height = 80, IsLocked = true },
-            new() { WidgetKey = "Weather", Order = 1, Height = 120, IsLocked = true },
-            new() { WidgetKey = "Shortcuts", Order = 2, Height = 100, IsLocked = true },
-            new() { WidgetKey = "Todos", Order = 3, Height = 150, IsLocked = true },
-            new() { WidgetKey = "Notes", Order = 4, Height = 200, IsLocked = true }
-        };
-        return JsonSerializer.Serialize(defaultLayout);
+            WidgetKey = key,
+            Order = index,
+            Height = DefaultHeights[key],
+            IsLocked = true
+        }).ToList();
     }
 
     public string SerializeLayout(List<WidgetLayout> layout)
     {
-        var options = new JsonSerializerOptions
-        {
-            WriteIndented = true
-        };
-        return JsonSerializer.Serialize(layout, options);
+        return JsonSerializer.Serialize(layout, new JsonSerializerOptions { WriteIndented = true });
     }
 
     public List<WidgetLayout>? DeserializeLayout(string json)
@@ -49,12 +58,7 @@ public class LayoutService : ILayoutService
                 return null;
             }
 
-            if (!IsValidLayout(layout))
-            {
-                return null;
-            }
-
-            return layout.OrderBy(w => w.Order).ToList();
+            return MigrateLayout(layout);
         }
         catch
         {
@@ -74,8 +78,7 @@ public class LayoutService : ILayoutService
 
     public void ResetToDefault()
     {
-        var defaultLayout = GetDefaultLayout();
-        SaveLayout(defaultLayout);
+        SaveLayout(GetDefaultLayout());
     }
 
     public List<WidgetLayout> LoadOrGetDefault()
@@ -83,54 +86,58 @@ public class LayoutService : ILayoutService
         var layoutJson = LoadLayout();
         var layout = DeserializeLayout(layoutJson ?? "");
 
-        if (layout == null || layout.Count == 0)
+        if (layout == null || !IsValidLayout(layout))
         {
-            layout = DeserializeLayout(GetDefaultLayout());
+            layout = CreateDefaultLayout();
+            SaveLayout(SerializeLayout(layout));
         }
 
-        return layout ?? new List<WidgetLayout>();
+        return layout.OrderBy(w => w.Order).ToList();
     }
 
-    private bool IsValidLayout(List<WidgetLayout> layout)
+    private static List<WidgetLayout> MigrateLayout(List<WidgetLayout> layout)
     {
-        if (layout == null || layout.Count == 0)
+        if (layout.Any(w => w.WidgetKey == "ClockWeather"))
+        {
+            return NormalizeOrder(layout);
+        }
+
+        if (layout.Any(w => w.WidgetKey is "Clock" or "Weather"))
+        {
+            return CreateDefaultLayout();
+        }
+
+        return NormalizeOrder(layout);
+    }
+
+    private static List<WidgetLayout> NormalizeOrder(List<WidgetLayout> layout)
+    {
+        var result = new List<WidgetLayout>();
+        var order = 0;
+        foreach (var key in ModuleOrder)
+        {
+            var existing = layout.FirstOrDefault(w => w.WidgetKey == key);
+            result.Add(existing ?? new WidgetLayout
+            {
+                WidgetKey = key,
+                Order = order,
+                Height = DefaultHeights[key],
+                IsLocked = true
+            });
+            result[^1].Order = order++;
+        }
+
+        return result;
+    }
+
+    private static bool IsValidLayout(List<WidgetLayout> layout)
+    {
+        if (layout.Count != ModuleOrder.Length)
         {
             return false;
         }
 
-        var validWidgetKeys = new HashSet<string> { "Clock", "Weather", "Shortcuts", "Todos", "Notes" };
-        var seenKeys = new HashSet<string>();
-
-        foreach (var widget in layout)
-        {
-            if (string.IsNullOrWhiteSpace(widget.WidgetKey))
-            {
-                return false;
-            }
-
-            if (!validWidgetKeys.Contains(widget.WidgetKey))
-            {
-                return false;
-            }
-
-            if (seenKeys.Contains(widget.WidgetKey))
-            {
-                return false;
-            }
-
-            seenKeys.Add(widget.WidgetKey);
-
-            if (widget.Height < 40 || widget.Height > 800)
-            {
-                return false;
-            }
-
-            if (widget.Order < 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        var keys = layout.Select(w => w.WidgetKey).ToHashSet();
+        return ModuleOrder.All(keys.Contains);
     }
 }

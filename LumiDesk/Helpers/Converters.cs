@@ -24,6 +24,19 @@ public class BooleanToVisibilityConverter : IValueConverter
     }
 }
 
+public class InverseBooleanConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+    {
+        return value is bool boolValue && !boolValue;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+    {
+        return value is bool boolValue && !boolValue;
+    }
+}
+
 public class InverseBooleanToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)

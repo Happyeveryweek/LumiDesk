@@ -55,7 +55,7 @@ public class SettingsServiceTests
         
         var opacity = await settingsService.GetSettingAsync("WindowOpacity");
         
-        Assert.Equal("0.85", opacity);
+        Assert.Equal("0.70", opacity);
         
         Cleanup();
     }
@@ -85,7 +85,7 @@ public class SettingsServiceTests
         
         var panelWidth = await settingsService.GetSettingAsync("PanelWidth");
         
-        Assert.Equal("360", panelWidth);
+        Assert.Equal("320", panelWidth);
         
         Cleanup();
     }
@@ -147,7 +147,7 @@ public class SettingsServiceTests
         
         var panelWidth = settingsService.GetSetting<int>("PanelWidth", 0);
         
-        Assert.Equal(360, panelWidth);
+        Assert.Equal(320, panelWidth);
         
         Cleanup();
     }

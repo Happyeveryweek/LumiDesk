@@ -5,7 +5,7 @@ namespace LumiDesk.Services;
 
 public class DatabaseService : IDatabaseService
 {
-    private const string DatabaseVersion = "1.0";
+    private const string DatabaseVersion = "1.3";
     private readonly string _connectionString;
 
     public DatabaseService(string? connectionString = null)
@@ -30,11 +30,14 @@ public class DatabaseService : IDatabaseService
             else if (version != DatabaseVersion)
             {
                 await MigrateDatabaseAsync(connection, version, DatabaseVersion);
+                await SetDatabaseVersionAsync(connection, DatabaseVersion);
             }
+
+            await EnsureSchemaUpdatesAsync(connection);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Database initialization failed: {ex.Message}");
+            Logger.LogError(ex, "DatabaseService.Initialize");
         }
     }
 
@@ -84,7 +87,8 @@ public class DatabaseService : IDatabaseService
                 IsCompleted INTEGER NOT NULL DEFAULT 0,
                 DueDate TEXT,
                 CreatedAt TEXT NOT NULL,
-                CompletedAt TEXT
+                CompletedAt TEXT,
+                Priority INTEGER NOT NULL DEFAULT 1
             )",
             "CREATE INDEX IF NOT EXISTS idx_todos_due_date ON Todos(DueDate)",
             "CREATE INDEX IF NOT EXISTS idx_todos_created_at ON Todos(CreatedAt)",
@@ -96,7 +100,8 @@ public class DatabaseService : IDatabaseService
                 Type TEXT NOT NULL DEFAULT 'Application',
                 IconPath TEXT,
                 SortOrder INTEGER NOT NULL DEFAULT 0,
-                CreatedAt TEXT NOT NULL
+                CreatedAt TEXT NOT NULL,
+                LaunchArguments TEXT
             )",
             "CREATE INDEX IF NOT EXISTS idx_shortcuts_sort_order ON Shortcuts(SortOrder)",
             @"
@@ -121,15 +126,24 @@ public class DatabaseService : IDatabaseService
         var defaultSettings = new Dictionary<string, string>
         {
             { "Theme", "System" },
-            { "WindowOpacity", "0.85" },
+            { "ColorScheme", "Taro" },
+            { "WindowOpacity", "0.70" },
             { "TopMost", "true" },
             { "Startup", "false" },
             { "AutoLocation", "true" },
             { "City", "" },
-            { "PanelWidth", "360" },
+            { "PanelWidth", "320" },
+            { "WindowLocked", "false" },
+            { "PanelCollapsed", "false" },
+            { "WindowLeft", "" },
+            { "WindowTop", "" },
             { "WidgetLayout", "" },
             { "Hotkey", "Ctrl+Alt+Space" },
-            { "WeatherApiKey", "" }
+            { "WeatherApiKey", "" },
+            { "WeatherApiHost", "" },
+            { WeatherApiDefaults.DefaultApiKeySettingKey, "frezMQAzypvyQe+uLlNbjEl/I6tBXXfOjrrXocjSxl0q54zFSJIOJvYobLkAMgeisDIBmVPwfb2lYUKZforTaQ==" },
+            { WeatherApiDefaults.DefaultApiHostSettingKey, "2WaLqNYbXge5eJBCj8h3hVh/MfarTTXf5wcVU+ExO5WeGYqs7ApkxwRVY9x9Tmf/" },
+            { "ShortcutMaxCount", "9" }
         };
 
         foreach (var setting in defaultSettings)
@@ -144,9 +158,75 @@ public class DatabaseService : IDatabaseService
         }
     }
 
-    private Task MigrateDatabaseAsync(SqliteConnection connection, string fromVersion, string toVersion)
+    private async Task MigrateDatabaseAsync(SqliteConnection connection, string fromVersion, string toVersion)
     {
-        return Task.CompletedTask;
+        if (fromVersion == "1.0" && toVersion == "1.1")
+        {
+            await TryAddColumnAsync(connection, "Todos", "Priority", "INTEGER NOT NULL DEFAULT 1");
+        }
+
+        if (string.Compare(fromVersion, "1.2", StringComparison.Ordinal) < 0 &&
+            string.Compare(toVersion, "1.2", StringComparison.Ordinal) >= 0)
+        {
+            await TryAddColumnAsync(connection, "Shortcuts", "LaunchArguments", "TEXT");
+        }
+
+        if (string.Compare(fromVersion, "1.3", StringComparison.Ordinal) < 0 &&
+            string.Compare(toVersion, "1.3", StringComparison.Ordinal) >= 0)
+        {
+            await EnsureEncryptedWeatherDefaultsAsync(connection);
+        }
+    }
+
+    private async Task EnsureSchemaUpdatesAsync(SqliteConnection connection)
+    {
+        await TryAddColumnAsync(connection, "Todos", "Priority", "INTEGER NOT NULL DEFAULT 1");
+        await TryAddColumnAsync(connection, "Shortcuts", "LaunchArguments", "TEXT");
+        await EnsureEncryptedWeatherDefaultsAsync(connection);
+    }
+
+    private static async Task EnsureEncryptedWeatherDefaultsAsync(SqliteConnection connection)
+    {
+        var defaults = new Dictionary<string, string>
+        {
+            { WeatherApiDefaults.DefaultApiKeySettingKey, "frezMQAzypvyQe+uLlNbjEl/I6tBXXfOjrrXocjSxl0q54zFSJIOJvYobLkAMgeisDIBmVPwfb2lYUKZforTaQ==" },
+            { WeatherApiDefaults.DefaultApiHostSettingKey, "2WaLqNYbXge5eJBCj8h3hVh/MfarTTXf5wcVU+ExO5WeGYqs7ApkxwRVY9x9Tmf/" }
+        };
+
+        foreach (var setting in defaults)
+        {
+            var command = connection.CreateCommand();
+            command.CommandText = @"
+                INSERT OR IGNORE INTO Settings (Key, Value)
+                VALUES (@key, @value)";
+            command.Parameters.AddWithValue("@key", setting.Key);
+            command.Parameters.AddWithValue("@value", setting.Value);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    private static async Task TryAddColumnAsync(SqliteConnection connection, string table, string column, string definition)
+    {
+        var check = connection.CreateCommand();
+        check.CommandText = $"PRAGMA table_info({table})";
+        var hasColumn = false;
+        await using (var reader = await check.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
+                {
+                    hasColumn = true;
+                    break;
+                }
+            }
+        }
+
+        if (hasColumn) return;
+
+        var alter = connection.CreateCommand();
+        alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition}";
+        await alter.ExecuteNonQueryAsync();
     }
 
     public async Task<int> ExecuteNonQueryAsync(string sql, params object?[] parameters)

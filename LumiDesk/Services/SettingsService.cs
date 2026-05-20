@@ -1,11 +1,14 @@
-using Microsoft.Data.Sqlite;
+using LumiDesk.Helpers;
 
 namespace LumiDesk.Services;
 
-public class SettingsService : ISettingsService
+public class SettingsService : ISettingsService, IDisposable
 {
     private readonly IDatabaseService _databaseService;
     private readonly Dictionary<string, string?> _cache = new();
+    private readonly SemaphoreSlim _saveLock = new(1, 1);
+    private readonly Dictionary<string, string?> _pendingWrites = new();
+    private CancellationTokenSource? _flushCts;
 
     public SettingsService(IDatabaseService databaseService)
     {
@@ -36,7 +39,6 @@ public class SettingsService : ISettingsService
             return value;
         }
 
-        // 同步获取（用于 UI 绑定等场景）
         value = GetSettingFromDatabaseAsync(key).GetAwaiter().GetResult();
         _cache[key] = value;
         return value;
@@ -51,7 +53,7 @@ public class SettingsService : ISettingsService
     public void SetSetting(string key, string? value)
     {
         _cache[key] = value;
-        SaveSettingToDatabaseAsync(key, value).GetAwaiter().GetResult();
+        QueueSave(key, value);
     }
 
     public T GetSetting<T>(string key, T defaultValue)
@@ -78,20 +80,75 @@ public class SettingsService : ISettingsService
         SetSetting(key, value);
     }
 
+    public void FlushPendingSaves()
+    {
+        _ = FlushPendingSavesAsync();
+    }
+
+    private void QueueSave(string key, string? value)
+    {
+        lock (_pendingWrites)
+        {
+            _pendingWrites[key] = value;
+        }
+
+        _flushCts?.Cancel();
+        _flushCts?.Dispose();
+        _flushCts = new CancellationTokenSource();
+        var token = _flushCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(50, token);
+                if (!token.IsCancellationRequested)
+                {
+                    await FlushPendingSavesAsync();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, token);
+    }
+
+    public async Task FlushPendingSavesAsync()
+    {
+        Dictionary<string, string?> batch;
+        lock (_pendingWrites)
+        {
+            if (_pendingWrites.Count == 0) return;
+            batch = new Dictionary<string, string?>(_pendingWrites);
+            _pendingWrites.Clear();
+        }
+
+        await _saveLock.WaitAsync();
+        try
+        {
+            foreach (var (key, value) in batch)
+            {
+                await SaveSettingToDatabaseAsync(key, value);
+            }
+        }
+        finally
+        {
+            _saveLock.Release();
+        }
+    }
+
     private async Task<string?> GetSettingFromDatabaseAsync(string key)
     {
         try
         {
-            var result = await _databaseService.QuerySingleAsync(
+            return await _databaseService.QuerySingleAsync(
                 "SELECT Value FROM Settings WHERE Key = @p0",
                 reader => reader.GetString(0),
-                key
-            );
-
-            return result;
+                key);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogError(ex, $"SettingsService.Get({key})");
             return null;
         }
     }
@@ -104,19 +161,26 @@ public class SettingsService : ISettingsService
             {
                 await _databaseService.ExecuteNonQueryAsync(
                     "DELETE FROM Settings WHERE Key = @p0",
-                    key
-                );
+                    key);
             }
             else
             {
                 await _databaseService.ExecuteNonQueryAsync(
                     "INSERT OR REPLACE INTO Settings (Key, Value) VALUES (@p0, @p1)",
-                    key, value
-                );
+                    key, value);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogError(ex, $"SettingsService.Set({key})");
         }
+    }
+
+    public void Dispose()
+    {
+        _flushCts?.Cancel();
+        _flushCts?.Dispose();
+        _saveLock.Dispose();
+        FlushPendingSaves();
     }
 }

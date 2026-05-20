@@ -1,8 +1,8 @@
 # LumiDesk 开发计划与任务清单
 
 **项目**：LumiDesk - Windows 11 桌面侧边助手  
-**更新日期**：2026年5月18日
-**文档版本**：1.4
+**更新日期**：2026年5月20日
+**文档版本**：1.5
 
 ---
 
@@ -11,7 +11,7 @@
 | 阶段 | 名称 | 目标 |
 |------|------|------|
 | Phase 1 | 项目初始化与基础架构 | 搭建开发环境、建立项目结构、配置依赖 |
-| Phase 2 | 核心模块开发 | 实现主窗口与核心功能模块（时钟/天气/便签/待办/快捷启动/布局） |
+| Phase 2 | 核心模块开发 | 实现主窗口与核心功能模块（时钟天气/待办/快捷启动/布局） |
 | Phase 3 | 系统集成与优化 | 托盘/热键/自启动/设置页集成与交互打磨，完善异常处理与日志 |
 | Phase 4 | 测试与打磨 | 单元测试覆盖核心服务，按需求验收标准做自测与性能验证 |
 
@@ -109,61 +109,61 @@
 
 ### Step 7：先做最简单稳定模块，快速形成正反馈 ✅
 
-- [x] 实现 `ClockService` 与时钟卡片
+- [x] 实现 `ClockService` 与时钟区域
+- [x] 时钟与天气在同一卡片区域显示
 - [x] 确认每秒刷新、错误回退、UI 刷新延迟满足要求
-- [x] 保持时钟模块独立，不与其他业务耦合
 
 **完成标志**
 - [x] 主窗口顶部时钟正常工作
 
-### Step 8：再做本地数据模块，顺序是 Note → Todo → Shortcut ✅
+### Step 8：再做本地数据模块，顺序是 Todo → Shortcut ✅
 
-- [x] 先做 `NoteService`、Note 列表、编辑弹窗、右键菜单、删除确认
-- [x] 再做 `TodoService`、快速新增、完成切换、右键删除
-- [x] 最后做 `ShortcutService`、添加弹窗、图标提取、启动逻辑、拖拽排序
+- [x] 先做 `TodoService`、快速新增、完成切换、右键删除、优先级设置、到期日期
+- [x] 再做 `ShortcutService`、添加弹窗、图标提取、启动逻辑、拖拽排序
 - [x] 每完成一个服务就补对应单元测试，再进入下一个模块
 
 **完成标志**
-- [x] 便签、待办、快捷启动都能独立完成 CRUD 或核心操作
+- [x] 待办、快捷启动都能独立完成 CRUD 或核心操作
 - [x] 每个模块完成后都已接入主窗口
 
-### Step 9：最后做天气模块
+### Step 9：最后做天气模块 ✅
 
-- [ ] 实现 `LocationProvider`
-- [ ] 实现 `WeatherService`：缓存、接口聚合、取消刷新、失败降级
-- [ ] 接入城市切换、自动定位开关、API Key 校验
-- [ ] 完成天气卡片 UI、图标策略与过期提示
+- [x] 实现 `LocationProvider`
+- [x] 实现 `WeatherService`：缓存、接口聚合、取消刷新、失败降级
+- [x] 接入城市切换、自动定位开关、API Key 校验
+- [x] 完成天气卡片 UI、图标策略与过期提示
+- [x] 支持个人 API Host + `X-QW-Api-Key` 认证方式
 
 **为什么放后面**
-- [ ] 天气模块依赖外部 API、缓存、定位、设置项和错误处理，是全项目耦合最高的模块之一
-- [ ] 放在本地模块后实现，更容易复用已完成的 Settings、Notification、日志、取消机制
+- [x] 天气模块依赖外部 API、缓存、定位、设置项和错误处理，是全项目耦合最高的模块之一
+- [x] 放在本地模块后实现，更容易复用已完成的 Settings、Notification、日志、取消机制
 
 **完成标志**
-- [ ] 有缓存、无缓存、网络失败、API Key 错误、城市切换几条路径都能跑通
+- [x] 有缓存、无缓存、网络失败、API Key 错误、城市切换几条路径都能跑通
 
-### Step 10：回头补托盘、热键、自启动的正式集成
+### Step 10：回头补托盘、热键、自启动的正式集成 ✅
 
-- [ ] 将前面的技术预验证能力正式接入主工程结构
-- [ ] 完成 `TrayService`、`HotkeyService`、`StartupService` 正式实现
-- [ ] 接好 MainWindow 关闭即最小化到托盘、托盘退出前清理、自启动注册表同步
-
-**完成标志**
-- [ ] 托盘、热键、自启动与设置页形成完整闭环
-
-### Step 11：统一做动画、节流、性能与异常打磨
-
-- [ ] 优化折叠/展开动画、拖拽预览、列表刷新策略
-- [ ] 检查所有 I/O 是否异步，所有长任务是否支持取消
-- [ ] 验证热键呼出/隐藏时延、时钟刷新、主题切换、拖拽流畅度
-- [ ] 排查未处理异常、资源释放、数据库句柄占用问题
+- [x] 将前面的技术预验证能力正式接入主工程结构
+- [x] 完成 `TrayService`、`HotkeyService`、`StartupService` 正式实现
+- [x] 接好 MainWindow 关闭即最小化到托盘、托盘退出前清理、自启动注册表同步
 
 **完成标志**
-- [ ] 性能与稳定性指标基本达标
-- [ ] 关键异常路径均能记录日志并友好提示
+- [x] 托盘、热键、自启动与设置页形成完整闭环
+
+### Step 11：统一做动画、节流、性能与异常打磨 ✅
+
+- [x] 优化折叠/展开动画、拖拽预览、列表刷新策略
+- [x] 检查所有 I/O 是否异步，所有长任务是否支持取消
+- [x] 验证热键呼出/隐藏时延、时钟刷新、主题切换、拖拽流畅度
+- [x] 排查未处理异常、资源释放、数据库句柄占用问题
+
+**完成标志**
+- [x] 性能与稳定性指标基本达标
+- [x] 关键异常路径均能记录日志并友好提示
 
 ### Step 12：最后集中测试与验收
 
-- [ ] 补齐 `NoteService`、`TodoService`、`ShortcutService`、`LayoutService`、`DatabaseService` 单元测试
+- [ ] 补齐 `TodoService`、`ShortcutService`、`LayoutService`、`DatabaseService` 单元测试
 - [ ] 按需求验收自测项逐条走查
 - [ ] 修复验收阶段发现的问题
 - [ ] 输出可发布构建
@@ -241,7 +241,6 @@
 - [ ] 创建 Service 接口定义
   - [ ] IWeatherService
   - [ ] IClockService
-  - [ ] INoteService
   - [ ] ITodoService
   - [ ] IShortcutService
   - [ ] IDatabaseService
@@ -255,7 +254,6 @@
 - [ ] 创建 Service 实现框架（暂为空实现）
   - [ ] WeatherService.cs
   - [ ] ClockService.cs
-  - [ ] NoteService.cs
   - [ ] TodoService.cs
   - [ ] ShortcutService.cs
   - [ ] DatabaseService.cs
@@ -278,19 +276,6 @@
   - [ ] 数据库文件位置：`%LOCALAPPDATA%\LumiDesk\LumiDesk.db`
   - [ ] 自动创建目录结构
   - [ ] 执行数据库迁移（版本检查）
-
-- [ ] 创建 Notes 表
-  ```sql
-  CREATE TABLE Notes (
-    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-    Title TEXT NOT NULL,
-    Content TEXT,
-    Color TEXT NOT NULL DEFAULT '#FFFFFF',
-    CreatedAt TEXT NOT NULL,
-    UpdatedAt TEXT NOT NULL
-  );
-  CREATE INDEX idx_notes_updated_at ON Notes(UpdatedAt DESC);
-  ```
 
 - [ ] 创建 Todos 表
   ```sql
@@ -348,8 +333,8 @@
 - [ ] 实现主 ViewModel
   - [ ] MainWindowViewModel.cs
   - [ ] SettingsViewModel.cs
-  - [ ] NoteEditorViewModel.cs
-  - [ ] AddShortcutViewModel.cs
+  - [ ] TodoEditViewModel.cs
+  - [ ] WidgetCardViewModel.cs
 
 - [ ] 配置 DataContext 绑定
   - [ ] 通过 DI 创建各 Window / Dialog，并在构造函数中注入对应 ViewModel
@@ -440,7 +425,7 @@
 - [ ] 实现主窗口卡片容器
   - [ ] ScrollViewer 容纳可滚动内容
   - [ ] 卡片容器支持拖拽占位、自动滚动与非阻塞动画
-  - [ ] 便签/待办内部列表使用支持虚拟化的列表控件，不使用纯 ItemsControl 硬堆列表
+  - [ ] 待办内部列表使用支持虚拟化的列表控件，不使用纯 ItemsControl 硬堆列表
 
 - [ ] 实现面板宽度拖拽与持久化
   - [ ] 拖拽面板左侧边缘调整宽度（320px - 520px）
@@ -492,13 +477,21 @@
   - [ ] Escape 取消拖拽且不改变排序
   - [ ] 完成后持久化布局（ILayoutService → Settings["WidgetLayout"]）
 
-### 2.2 时钟模块 (Clock)
+### 2.2 时钟天气模块 (ClockWeather)
 
-- [ ] 设计时钟 UI 卡片
-  - [ ] 显示时间 (HH:mm:ss)
-  - [ ] 显示日期 (yyyy年MM月dd日)
-  - [ ] 显示星期 (星期X)
-  - [ ] 错误提示图标（可选）
+- [ ] 设计时钟天气 UI 卡片
+  - [ ] 左侧：时钟区域
+    - [ ] 显示时间 (HH:mm:ss)
+    - [ ] 显示日期 (yyyy年MM月dd日)
+    - [ ] 显示星期 (星期X)
+    - [ ] 错误提示图标（可选）
+  - [ ] 右侧：天气区域
+    - [ ] 城市名称
+    - [ ] 天气图标（QWeather Icons 字体）
+    - [ ] 当前温度 (大号字体)
+    - [ ] 天气描述
+    - [ ] 空气质量指数 / 湿度
+    - [ ] 最高/最低温度
 
 - [ ] 实现 ClockService
   - [ ] 使用 DispatcherTimer 1Hz 更新
@@ -506,28 +499,9 @@
   - [ ] 格式化日期字符串（中文）
   - [ ] 异常处理：保留上次有效数据
 
-- [ ] 创建 ClockViewModel
-  - [ ] ClockInfo 属性绑定
-  - [ ] IsErrorVisible 属性控制错误图标显示
-  - [ ] LastValidTime 存储上次有效时间
-
-- [ ] 绑定 UI 到 ViewModel
-  - [ ] TextBlock 绑定各时间字段
-  - [ ] 刷新延迟 < 100ms 验证
-
-### 2.3 天气模块 (Weather)
-
-- [ ] 设计天气 UI 卡片
-  - [ ] 城市名称
-  - [ ] 天气图标 (128px)
-  - [ ] 当前温度 (大号字体)
-  - [ ] 天气描述
-  - [ ] 空气质量指数
-  - [ ] 最高/最低温度
-
 - [ ] 实现 LocationProvider
-  - [ ] 优先使用 WinRT `Geolocator`
-  - [ ] 超时 3 秒后降级到 IP-based 定位
+  - [ ] 优先使用和风天气 IP 定位 API
+  - [ ] 降级到 ipapi.co 坐标定位 + 逆地理编码
   - [ ] 定位失败时提示用户在 SettingsWindow 中手动指定城市
 
 - [ ] 实现天气缓存机制
@@ -535,9 +509,9 @@
   - [ ] 缓存有效期：30 分钟
   - [ ] JSON 序列化/反序列化
 
-- [ ] 实现 WeatherService
-  - [ ] 获取 API Key 从 SettingsService
-  - [ ] 调用和风天气 API (https://dev.qweather.com/)
+- [ ] 实现 WeatherService + QWeatherApiClient
+  - [ ] 获取 API Key 从 SettingsService 或本地 secrets.json
+  - [ ] 支持个人 API Host + X-QW-Api-Key Header 认证
   - [ ] 拆分并聚合实时天气 / 3日天气 / 空气质量接口
   - [ ] 实现缓存检查逻辑
   - [ ] 网络请求失败时返回缓存 + 过期提示
@@ -549,8 +523,7 @@
   - [ ] 定时任务每 30 分钟刷新一次 (DispatcherTimer)
 
 - [ ] 实现天气图标策略
-  - [ ] 优先根据天气代码映射本地资源图标
-  - [ ] 本地图标缺失时允许降级使用远程图标或占位图标
+  - [ ] 根据天气代码（IconCode）通过 WeatherIconResolver 映射为 QWeather Icons 字体图标
   - [ ] 避免在 UI 刷新期间重复下载图片
 
 - [ ] 错误处理
@@ -558,76 +531,49 @@
   - [ ] 无缓存且失败 → 显示"天气数据暂不可用"
   - [ ] API Key 无效 → 显示"API 配置错误"
 
-### 2.4 便签模块 (Note)
-
-- [ ] 设计便签列表 UI
-  - [ ] ListBox/ListView + VirtualizingStackPanel 显示便签列表
-  - [ ] 每项显示：标题、内容摘要(50字)、颜色条
-
-- [ ] 实现 NoteService (CRUD)
-  - [ ] CreateNoteAsync(NoteItem) → 插入数据库
-  - [ ] UpdateNoteAsync(NoteItem) → 更新数据库
-  - [ ] DeleteNoteAsync(int id) → 删除数据库记录
-  - [ ] GetNoteAsync(int id) → 查询单条
-  - [ ] GetAllNotesAsync() → 查询所有（按 UpdatedAt 降序）
-  - [ ] 所有 SQL 使用参数化查询
-
-- [ ] 设计 NoteEditorWindow UI
-  - [ ] 标题输入框 (TextBox, 单行, max 100字)
-  - [ ] 内容编辑区 (TextBox, 多行, max 5000字)
-  - [ ] 颜色选择器 (6 个颜色按钮网格)
-  - [ ] 保存/取消按钮
-  - [ ] 快捷键：Ctrl+S 保存, Esc 关闭
-
-- [ ] 实现便签编辑逻辑
-  - [ ] 新建便签 → 打开空白编辑窗口
-  - [ ] 编辑便签 → 打开预加载数据的编辑窗口
-  - [ ] 保存 → 插入/更新数据库 + 刷新列表
-  - [ ] 取消 → 关闭窗口不保存
-
-- [ ] 实现右键菜单
-  - [ ] 编辑 → 打开编辑窗口
-  - [ ] 删除 → 显示确认对话框 → 删除
-
-- [ ] 创建 NoteEditorViewModel
-  - [ ] Title, Content, SelectedColor 属性
-  - [ ] SaveCommand, CancelCommand
-
-### 2.5 待办事项模块 (Todo)
+### 2.3 待办事项模块 (Todo)
 
 - [ ] 设计待办列表 UI
   - [ ] ListBox/ListView + VirtualizingStackPanel 显示待办事项
-  - [ ] 每项显示：复选框、标题(已完成显示删除线)
+  - [ ] 每项显示：复选框、标题(已完成显示删除线)、优先级颜色标记、到期日期
+  - [ ] 支持滑动删除（TodoSwipeRow 控件）
 
 - [ ] 设计快速新增区
   - [ ] TextBox 输入框 (max 100字)
   - [ ] Button 添加按钮 (输入框为空时禁用)
   - [ ] 支持 Enter 键提交
 
+- [ ] 设计 TodoEditWindow
+  - [ ] 标题编辑
+  - [ ] 优先级选择 (Low/Medium/High)
+  - [ ] 到期日期预设 (今天/明天/后天/本周/自定义)
+  - [ ] 保存/取消按钮
+
 - [ ] 实现 TodoService (CRUD)
   - [ ] CreateTodoAsync(TodoItem) → DueDate 设置为今日
+  - [ ] UpdateTodoAsync(TodoItem) → 更新待办
   - [ ] MarkCompletedAsync(int id) → IsCompleted=true, CompletedAt=Now
   - [ ] MarkUncompletedAsync(int id) → IsCompleted=false, CompletedAt=null
+  - [ ] ToggleCompleteAsync(int id) → 切换完成状态
   - [ ] DeleteTodoAsync(int id) → 删除记录
+  - [ ] GetAllTodosAsync() → 查询所有待办
   - [ ] GetTodayTodosAsync() → 查询今日待办
-    ```sql
-    SELECT * FROM Todos 
-    WHERE (DueDate = ? OR DueDate IS NULL) 
-    ORDER BY CreatedAt ASC
-    ```
 
 - [ ] 实现待办事项交互
   - [ ] 勾选复选框 → MarkCompletedAsync → 显示删除线
   - [ ] 取消勾选 → MarkUncompletedAsync → 移除删除线
   - [ ] 快速新增 → 创建新 TodoItem
-  - [ ] 右键删除 → 无需确认，直接删除
+  - [ ] 右键/滑动删除 → 删除待办
+  - [ ] 点击待办 → 打开 TodoEditWindow 编辑
 
-- [ ] 创建 TodoViewModel
-  - [ ] TodoItems ObservableCollection
-  - [ ] NewTodoTitle 属性
-  - [ ] AddTodoCommand, DeleteTodoCommand, ToggleTodoCommand
+- [ ] 实现 TodoBackupService
+  - [ ] 待办数据定期备份与恢复
 
-### 2.6 快捷启动模块 (Shortcut)
+- [ ] 创建 TodoEditViewModel
+  - [ ] Title, Priority, DueDate 属性
+  - [ ] SaveCommand, CancelCommand
+
+### 2.4 快捷启动模块 (Shortcut)
 
 - [ ] 设计快捷启动 UI 卡片
   - [ ] 网格布局：4 列，2 行（最多 8 个）
@@ -672,17 +618,16 @@
 
 - [ ] 实现"已满 8 项隐藏添加按钮"逻辑
 
-### 2.7 集成各模块到 MainWindow
+### 2.5 集成各模块到 MainWindow
 
 - [ ] 在 MainWindow 中组合所有卡片
-  - [ ] 从上到下排列：时钟、天气、快捷启动、待办、便签
+  - [ ] 从上到下排列：时钟天气、快捷启动、待办
   - [ ] 各卡片绑定对应 ViewModel
   - [ ] 设置合理的间距和边距
 
 - [ ] 测试各模块独立功能
   - [ ] 时钟每秒更新
   - [ ] 天气 30 分钟刷新
-  - [ ] 便签 CRUD 功能
   - [ ] 待办 CRUD 功能
   - [ ] 快捷启动是否能启动应用
 
@@ -855,16 +800,12 @@
 
 ### 4.1 单元测试
 
-- [ ] 测试 NoteService
-  - [ ] 创建便签 → 能否正确插入数据库
-  - [ ] 更新便签 → UpdatedAt 字段是否更新
-  - [ ] 删除便签 → 记录是否正确移除
-  - [ ] 查询所有 → 排序是否正确 (UpdatedAt 降序)
-
 - [ ] 测试 TodoService
   - [ ] 创建待办 → DueDate 是否设为今日
+  - [ ] 更新待办 → 字段是否正确更新
   - [ ] 标记完成 → CompletedAt 是否正确记录
   - [ ] 标记未完成 → CompletedAt 是否置为 null
+  - [ ] 删除待办 → 记录是否正确移除
   - [ ] 查询今日 → 是否正确过滤 (DueDate=today OR null)
 
 - [ ] 测试 ShortcutService
@@ -882,6 +823,9 @@
   - [ ] 初始化数据库 → 所有表是否创建成功
   - [ ] 参数化查询 → SQL 注入防护是否有效
 
+- [ ] 测试 WeatherIconResolver
+  - [ ] 天气代码到图标映射是否正确
+
 ### 4.2 需求验收自测
 
 - [ ] 主题系统
@@ -897,7 +841,7 @@
 - [ ] 天气模块
   - [ ] 首次启动未设置城市时自动定位；关闭自动定位后可按手动城市获取天气
   - [ ] 缓存未过期时直接返回缓存；过期时重新请求
-  - [ ] 网络失败时回退最近缓存并提示“数据可能已过期”；无缓存时显示“天气数据暂不可用”
+  - [ ] 网络失败时回退最近缓存并提示"数据可能已过期"；无缓存时显示"天气数据暂不可用"
   - [ ] 修改城市后立即清除缓存并重新获取天气
 
 - [ ] 托盘与窗口管理
@@ -906,9 +850,8 @@
   - [ ] 关闭 MainWindow 最小化到托盘而非退出
   - [ ] 单实例：重复启动激活已运行实例
 
-- [ ] 便签/待办/快捷启动
-  - [ ] 便签支持新建、编辑、删除确认、按 UpdatedAt 降序展示
-  - [ ] 待办支持空标题禁用添加、Enter 快速添加、完成/取消完成、右键直接删除
+- [ ] 待办/快捷启动
+  - [ ] 待办支持空标题禁用添加、Enter 快速添加、完成/取消完成、优先级设置、到期日期、滑动删除、编辑弹窗
   - [ ] 快捷启动支持 Application/Folder/File 三种类型、最多 8 项、拖拽排序持久化
 
 - [ ] 热键
@@ -967,8 +910,8 @@ Phase 4 测试与打磨 (依赖 Phase 3 完成)
 ### Phase 2 验收标准
 - ✅ 所有功能模块能独立工作
 - ✅ 时钟每秒更新
-- ✅ 天气能正确获取并缓存
-- ✅ 便签/待办/快捷启动 CRUD 功能完整
+- ✅ 时钟能正确更新，天气能正确获取并缓存
+- ✅ 待办/快捷启动 CRUD 功能完整
 - ✅ 各模块 UI 正确显示和交互
 
 ### Phase 3 验收标准
@@ -979,12 +922,12 @@ Phase 4 测试与打磨 (依赖 Phase 3 完成)
 - ✅ 窗口吸附、折叠等功能工作正常
 
 ### Phase 4 验收标准
-- ✅ NoteService/TodoService/ShortcutService/LayoutService 核心逻辑测试通过
+- ✅ TodoService/ShortcutService/LayoutService 核心逻辑测试通过
 - ✅ 关键异常路径可记录日志并提示用户，且不导致进程直接崩溃
 - ✅ 关键时延满足需求：取消 < 200ms；热键呼出 < 500ms、隐藏 < 300ms；主题跟随 < 1 秒；时钟刷新 < 100ms
 
 ---
 
-**文档版本**: 1.4  
-**最后更新**: 2026年5月18日  
-**下一次审阅**: 完成 Phase 1 时更新
+**文档版本**: 1.5  
+**最后更新**: 2026年5月20日  
+**下一次审阅**: 代码与文档对齐后更新

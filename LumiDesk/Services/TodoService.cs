@@ -1,3 +1,4 @@
+using LumiDesk.Helpers;
 using LumiDesk.Models;
 using System.Globalization;
 
@@ -6,6 +7,9 @@ namespace LumiDesk.Services;
 public class TodoService : ITodoService
 {
     private readonly IDatabaseService _databaseService;
+
+    private const string TodoSelectColumns =
+        "Id, Title, IsCompleted, DueDate, CreatedAt, CompletedAt, Priority";
 
     public TodoService(IDatabaseService databaseService)
     {
@@ -16,14 +20,15 @@ public class TodoService : ITodoService
     {
         try
         {
-            return await _databaseService.QueryAsync(
-                "SELECT Id, Title, IsCompleted, DueDate, CreatedAt, CompletedAt FROM Todos ORDER BY IsCompleted ASC, CreatedAt DESC",
+            var todos = await _databaseService.QueryAsync(
+                $"SELECT {TodoSelectColumns} FROM Todos",
                 MapTodo
             );
+            return TodoSortHelper.Sort(todos).ToList();
         }
         catch
         {
-            return new List<TodoItem>();
+            return [];
         }
     }
 
@@ -32,7 +37,7 @@ public class TodoService : ITodoService
         try
         {
             return await _databaseService.QuerySingleAsync(
-                "SELECT Id, Title, IsCompleted, DueDate, CreatedAt, CompletedAt FROM Todos WHERE Id = @p0",
+                $"SELECT {TodoSelectColumns} FROM Todos WHERE Id = @p0",
                 MapTodo,
                 id
             );
@@ -51,13 +56,14 @@ public class TodoService : ITodoService
             var createdAt = todo.CreatedAt == default ? now : todo.CreatedAt;
 
             var id = await _databaseService.QuerySingleAsync(
-                "INSERT INTO Todos (Title, IsCompleted, DueDate, CreatedAt, CompletedAt) VALUES (@p0, @p1, @p2, @p3, @p4) RETURNING Id",
+                "INSERT INTO Todos (Title, IsCompleted, DueDate, CreatedAt, CompletedAt, Priority) VALUES (@p0, @p1, @p2, @p3, @p4, @p5) RETURNING Id",
                 reader => reader.GetInt32(0),
                 todo.Title ?? string.Empty,
                 todo.IsCompleted ? 1 : 0,
                 todo.DueDate?.ToString("o", CultureInfo.InvariantCulture),
                 createdAt.ToString("o", CultureInfo.InvariantCulture),
-                todo.CompletedAt?.ToString("o", CultureInfo.InvariantCulture)
+                todo.CompletedAt?.ToString("o", CultureInfo.InvariantCulture),
+                (int)todo.Priority
             );
 
             return id;
@@ -73,11 +79,12 @@ public class TodoService : ITodoService
         try
         {
             await _databaseService.ExecuteNonQueryAsync(
-                "UPDATE Todos SET Title = @p0, IsCompleted = @p1, DueDate = @p2, CompletedAt = @p3 WHERE Id = @p4",
+                "UPDATE Todos SET Title = @p0, IsCompleted = @p1, DueDate = @p2, CompletedAt = @p3, Priority = @p4 WHERE Id = @p5",
                 todo.Title ?? string.Empty,
                 todo.IsCompleted ? 1 : 0,
                 todo.DueDate?.ToString("o", CultureInfo.InvariantCulture),
                 todo.CompletedAt?.ToString("o", CultureInfo.InvariantCulture),
+                (int)todo.Priority,
                 todo.Id
             );
         }
@@ -153,22 +160,23 @@ public class TodoService : ITodoService
             var today = DateTime.UtcNow.Date;
             var tomorrow = today.AddDays(1);
 
-            return await _databaseService.QueryAsync(
-                "SELECT Id, Title, IsCompleted, DueDate, CreatedAt, CompletedAt FROM Todos WHERE (DueDate >= @p0 AND DueDate < @p1) OR (IsCompleted = 0 AND DueDate IS NULL) ORDER BY IsCompleted ASC, CreatedAt DESC",
+            var todos = await _databaseService.QueryAsync(
+                $"SELECT {TodoSelectColumns} FROM Todos WHERE (DueDate >= @p0 AND DueDate < @p1) OR (IsCompleted = 0 AND DueDate IS NULL)",
                 MapTodo,
                 today.ToString("o", CultureInfo.InvariantCulture),
                 tomorrow.ToString("o", CultureInfo.InvariantCulture)
             );
+            return TodoSortHelper.Sort(todos).ToList();
         }
         catch
         {
-            return new List<TodoItem>();
+            return [];
         }
     }
 
     private static TodoItem MapTodo(Microsoft.Data.Sqlite.SqliteDataReader reader)
     {
-        return new TodoItem
+        var todo = new TodoItem
         {
             Id = reader.GetInt32(0),
             Title = reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
@@ -177,6 +185,16 @@ public class TodoService : ITodoService
             CreatedAt = ParseDateTime(reader.IsDBNull(4) ? null : reader.GetString(4)) ?? DateTime.UtcNow,
             CompletedAt = ParseDateTime(reader.IsDBNull(5) ? null : reader.GetString(5))
         };
+
+        if (reader.FieldCount > 6 && !reader.IsDBNull(6))
+        {
+            var priorityValue = reader.GetInt32(6);
+            todo.Priority = Enum.IsDefined(typeof(TodoPriority), priorityValue)
+                ? (TodoPriority)priorityValue
+                : TodoPriority.Medium;
+        }
+
+        return todo;
     }
 
     private static DateTime? ParseDateTime(string? value)

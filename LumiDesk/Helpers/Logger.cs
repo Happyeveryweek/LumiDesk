@@ -1,17 +1,41 @@
 using System.IO;
 
+namespace LumiDesk.Helpers;
+
 public static class Logger
 {
-    private static readonly string LogPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LumiDesk", "logs");
+    private static readonly object Sync = new();
 
-    public static void LogError(Exception ex)
+    public static void LogError(Exception ex, string source = "Error")
     {
-        if (!Directory.Exists(LogPath))
-            Directory.CreateDirectory(LogPath);
+        Write("ERROR", source, $"{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+    }
 
-        var logFile = Path.Combine(LogPath, $"{DateTime.Now:yyyy-MM-dd}.log");
-        var message = $"[{DateTime.Now:HH:mm:ss}] ERROR: {ex.Message}\nStack: {ex.StackTrace}";
+    public static void LogWarning(string message, string source = "Warning")
+    {
+        Write("WARN", source, message);
+    }
 
-        File.AppendAllText(logFile, message + Environment.NewLine);
+    public static void LogInfo(string message, string source = "Info")
+    {
+        Write("INFO", source, message);
+    }
+
+    private static void Write(string level, string source, string message)
+    {
+        try
+        {
+            DirectoryHelper.EnsureDirectoriesExist();
+            var logFile = Path.Combine(DirectoryHelper.LogsDirectory, $"{DateTime.Now:yyyy-MM-dd}.log");
+            var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [{level}] [{source}] {message}{Environment.NewLine}";
+
+            lock (Sync)
+            {
+                File.AppendAllText(logFile, line);
+            }
+        }
+        catch
+        {
+        }
     }
 }

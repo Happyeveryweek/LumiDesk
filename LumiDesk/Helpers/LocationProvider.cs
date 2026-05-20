@@ -9,57 +9,89 @@ public interface ILocationProvider
 {
     Task<(double Latitude, double Longitude)?> GetLocationAsync(CancellationToken cancellationToken = default);
     Task<string?> GetCityByCoordinatesAsync(double latitude, double longitude, CancellationToken cancellationToken = default);
+    Task<string?> ResolveCityAsync(CancellationToken cancellationToken = default);
 }
 
 public class LocationProvider : ILocationProvider
 {
-    private readonly HttpClient _httpClient;
     private readonly ISettingsService _settingsService;
-    private readonly INotificationService _notificationService;
+    private readonly HttpClient _httpClient;
+    private readonly QWeatherApiClient _apiClient;
 
-    public LocationProvider(ISettingsService settingsService, INotificationService notificationService)
+    public LocationProvider(ISettingsService settingsService, QWeatherApiClient apiClient)
     {
         _settingsService = settingsService;
-        _notificationService = notificationService;
+        _apiClient = apiClient;
         _httpClient = new HttpClient
         {
-            Timeout = TimeSpan.FromSeconds(3)
+            Timeout = TimeSpan.FromSeconds(5)
         };
     }
 
-    public async Task<(double Latitude, double Longitude)?> GetLocationAsync(CancellationToken cancellationToken = default)
+    public async Task<string?> ResolveCityAsync(CancellationToken cancellationToken = default)
     {
-        var autoLocation = _settingsService.GetValue("AutoLocation", "true");
-        if (autoLocation != "true")
+        var autoLocation = _settingsService.GetSetting("AutoLocation", true);
+        if (autoLocation)
         {
-            return null;
-        }
-
-        try
-        {
-            var geolocator = new Windows.Devices.Geolocation.Geolocator();
-            var accessStatus = await Windows.Devices.Geolocation.Geolocator.RequestAccessAsync();
-
-            if (accessStatus == Windows.Devices.Geolocation.GeolocationAccessStatus.Allowed)
+            var cityByIp = await GetCityByQWeatherIpAsync(cancellationToken);
+            if (!string.IsNullOrWhiteSpace(cityByIp))
             {
-                geolocator.DesiredAccuracy = Windows.Devices.Geolocation.PositionAccuracy.Default;
-                var position = await geolocator.GetGeopositionAsync()
-                    .AsTask(cancellationToken);
+                return cityByIp;
+            }
 
-                if (position != null)
+            var coordinates = await GetLocationAsync(cancellationToken);
+            if (coordinates != null)
+            {
+                var city = await GetCityByCoordinatesAsync(
+                    coordinates.Value.Latitude,
+                    coordinates.Value.Longitude,
+                    cancellationToken);
+                if (!string.IsNullOrWhiteSpace(city))
                 {
-                    return (position.Coordinate.Point.Position.Latitude,
-                            position.Coordinate.Point.Position.Longitude);
+                    return city;
                 }
             }
         }
-        catch (UnauthorizedAccessException)
+
+        var savedCity = _settingsService.GetValue("City", "").Trim();
+        return string.IsNullOrWhiteSpace(savedCity) ? null : savedCity;
+    }
+
+    private async Task<string?> GetCityByQWeatherIpAsync(CancellationToken cancellationToken)
+    {
+        try
         {
+            if (string.IsNullOrEmpty(_apiClient.GetApiKey()))
+            {
+                return null;
+            }
+
+            var response = await _apiClient.GetAsync(
+                "/geo/v2/ip",
+                string.Empty,
+                cancellationToken,
+                legacyHost: "geoapi.qweather.com",
+                legacyPath: "/v2/ip");
+            if (string.IsNullOrWhiteSpace(response))
+            {
+                return null;
+            }
+
+            var result = JsonSerializer.Deserialize<QWeatherGeoResponse>(response);
+            if (result?.Code == "200" && result.Locations?.Count > 0)
+            {
+                return result.Locations[0].Name;
+            }
         }
         catch (Exception)
         {
         }
 
+        return null;
+    }
+
+    public async Task<(double Latitude, double Longitude)?> GetLocationAsync(CancellationToken cancellationToken = default)
+    {
         return await GetLocationByIpAsync(cancellationToken);
     }
 
@@ -87,14 +119,21 @@ public class LocationProvider : ILocationProvider
     {
         try
         {
-            var apiKey = _settingsService.GetValue("WeatherApiKey", "");
-            if (string.IsNullOrEmpty(apiKey))
+            if (string.IsNullOrEmpty(_apiClient.GetApiKey()))
             {
                 return null;
             }
 
-            var url = $"https://geoapi.qweather.com/v2/city/lookup?location={longitude:F2},{latitude:F2}&key={apiKey}";
-            var response = await _httpClient.GetStringAsync(url, cancellationToken);
+            var response = await _apiClient.GetAsync(
+                "/geo/v2/city/lookup",
+                $"location={longitude:F2},{latitude:F2}",
+                cancellationToken,
+                legacyHost: "geoapi.qweather.com",
+                legacyPath: "/v2/city/lookup");
+            if (string.IsNullOrWhiteSpace(response))
+            {
+                return null;
+            }
 
             var result = JsonSerializer.Deserialize<QWeatherGeoResponse>(response);
             if (result?.Code == "200" && result.Locations?.Count > 0)

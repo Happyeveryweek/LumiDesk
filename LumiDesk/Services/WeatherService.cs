@@ -12,66 +12,107 @@ public class WeatherService : IWeatherService, IDisposable
     private readonly ISettingsService _settingsService;
     private readonly INotificationService _notificationService;
     private readonly ILocationProvider _locationProvider;
-    private readonly HttpClient _httpClient;
+    private readonly QWeatherApiClient _apiClient;
     private readonly string _cacheFilePath;
+    private readonly object _refreshLock = new();
 
     private WeatherInfo? _cachedWeather;
     private DateTime _lastFetchTime;
+    private CancellationTokenSource? _refreshCts;
     private readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(30);
 
-    public WeatherService(ISettingsService settingsService, INotificationService notificationService, ILocationProvider locationProvider)
+    public WeatherService(
+        ISettingsService settingsService,
+        INotificationService notificationService,
+        ILocationProvider locationProvider,
+        QWeatherApiClient apiClient)
     {
         _settingsService = settingsService;
         _notificationService = notificationService;
         _locationProvider = locationProvider;
-        _httpClient = new HttpClient
-        {
-            Timeout = TimeSpan.FromSeconds(10)
-        };
+        _apiClient = apiClient;
         _cacheFilePath = Path.Combine(DirectoryHelper.DataDirectory, "weather_cache.json");
     }
 
-    public async Task<WeatherInfo?> GetWeatherAsync(string city, CancellationToken cancellationToken = default)
+    public async Task<WeatherInfo?> GetWeatherAsync(
+        string city,
+        CancellationToken cancellationToken = default,
+        bool notifyUser = true)
     {
-        var apiKey = _settingsService.GetValue("WeatherApiKey", "");
+        var apiKey = _apiClient.GetApiKey();
         if (string.IsNullOrEmpty(apiKey))
         {
-            _notificationService.ShowWarningMessage("请先在设置中配置和风天气 API Key");
-            return null;
+            if (notifyUser)
+            {
+                _notificationService.ShowWarningMessage("请先在设置中配置和风天气 API Key");
+            }
+
+            return await GetCachedWeatherAsync();
         }
 
         try
         {
-            var locationId = await GetCityIdAsync(city, apiKey, cancellationToken);
+            var locationId = await GetCityIdAsync(city, cancellationToken);
             if (string.IsNullOrEmpty(locationId))
             {
-                _notificationService.ShowWarningMessage($"未找到城市: {city}");
-                return null;
+                if (notifyUser)
+                {
+                    _notificationService.ShowWarningMessage($"未找到城市: {city}");
+                }
+
+                return await GetCachedWeatherAsync();
             }
 
-            var weatherUrl = $"https://devapi.qweather.com/v7/weather/now?location={locationId}&key={apiKey}";
-            var weatherResponse = await _httpClient.GetStringAsync(weatherUrl, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var weatherResponse = await _apiClient.GetAsync(
+                "/v7/weather/now",
+                $"location={locationId}",
+                cancellationToken,
+                legacyHost: "devapi.qweather.com",
+                legacyPath: "/v7/weather/now");
             var weatherResult = JsonSerializer.Deserialize<QWeatherNowResponse>(weatherResponse);
 
             if (weatherResult?.Code != "200")
             {
-                HandleApiError(weatherResult?.Code ?? "unknown", city);
-                return await GetCachedWeatherAsync();
+                if (notifyUser)
+                {
+                    HandleApiError(weatherResult?.Code ?? "unknown", city);
+                }
+
+                return await GetCachedWeatherAsync(markExpired: true);
             }
 
-            var airUrl = $"https://devapi.qweather.com/v7/air/now?location={locationId}&key={apiKey}";
-            var airResponse = await _httpClient.GetStringAsync(airUrl, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var forecastResponse = await _apiClient.GetAsync(
+                "/v7/weather/3d",
+                $"location={locationId}",
+                cancellationToken,
+                legacyHost: "devapi.qweather.com",
+                legacyPath: "/v7/weather/3d");
+            var forecastResult = JsonSerializer.Deserialize<QWeatherForecastResponse>(forecastResponse);
+            var todayForecast = forecastResult?.Daily?.FirstOrDefault();
+
+            var airResponse = await _apiClient.GetAsync(
+                "/v7/air/now",
+                $"location={locationId}",
+                cancellationToken,
+                legacyHost: "devapi.qweather.com",
+                legacyPath: "/v7/air/now");
             var airResult = JsonSerializer.Deserialize<QWeatherAirResponse>(airResponse);
 
             var info = new WeatherInfo
             {
                 City = city,
-                Temperature = $"{weatherResult.Now?.Temp}°C",
+                Temperature = FormatTemperature(weatherResult.Now?.Temp),
                 WeatherDesc = weatherResult.Now?.Text ?? "",
-                MaxTemp = "",
-                MinTemp = "",
-                AirQuality = airResult?.Now?.Aqi ?? "",
-                IconUri = GetWeatherIconUri(weatherResult.Now?.Icon ?? ""),
+                MaxTemp = FormatTemperature(todayForecast?.TempMax),
+                MinTemp = FormatTemperature(todayForecast?.TempMin),
+                AirQuality = FormatAirQuality(airResult?.Now?.Aqi, airResult?.Now?.Category),
+                Humidity = FormatHumidity(weatherResult.Now?.Humidity),
+                IconCode = weatherResult.Now?.Icon ?? "",
+                IconUri = string.Empty,
                 FetchTime = DateTime.Now,
                 IsExpired = false
             };
@@ -82,27 +123,44 @@ public class WeatherService : IWeatherService, IDisposable
 
             return info;
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (HttpRequestException ex)
         {
-            _notificationService.ShowWarningMessage($"网络请求失败: {ex.Message}");
-            return await GetCachedWeatherAsync();
-        }
-        catch (TaskCanceledException)
-        {
-            _notificationService.ShowWarningMessage("天气请求超时");
-            return await GetCachedWeatherAsync();
+            if (notifyUser)
+            {
+                _notificationService.ShowWarningMessage($"网络请求失败: {ex.Message}");
+            }
+
+            return await GetCachedWeatherAsync(markExpired: true);
         }
         catch (Exception ex)
         {
-            _notificationService.ShowErrorMessage($"获取天气失败: {ex.Message}");
-            return await GetCachedWeatherAsync();
+            if (notifyUser)
+            {
+                _notificationService.ShowErrorMessage($"获取天气失败: {ex.Message}");
+            }
+
+            return await GetCachedWeatherAsync(markExpired: true);
         }
     }
 
     public async Task<WeatherInfo?> GetCachedWeatherAsync()
     {
+        return await GetCachedWeatherAsync(markExpired: false);
+    }
+
+    private async Task<WeatherInfo?> GetCachedWeatherAsync(bool markExpired)
+    {
         if (_cachedWeather != null && DateTime.Now - _lastFetchTime < _cacheDuration)
         {
+            if (markExpired)
+            {
+                _cachedWeather.IsExpired = true;
+            }
+
             return _cachedWeather;
         }
 
@@ -114,7 +172,7 @@ public class WeatherService : IWeatherService, IDisposable
                 var cached = JsonSerializer.Deserialize<WeatherInfo>(json);
                 if (cached != null)
                 {
-                    cached.IsExpired = DateTime.Now - cached.FetchTime > _cacheDuration;
+                    cached.IsExpired = markExpired || DateTime.Now - cached.FetchTime > _cacheDuration;
                     _cachedWeather = cached;
                     _lastFetchTime = cached.FetchTime;
                     return cached;
@@ -128,24 +186,48 @@ public class WeatherService : IWeatherService, IDisposable
         return null;
     }
 
-    public async Task RefreshWeatherAsync(CancellationToken cancellationToken = default)
+    public async Task<WeatherInfo?> RefreshWeatherAsync(
+        CancellationToken cancellationToken = default,
+        bool notifyUser = true)
     {
-        var city = _settingsService.GetValue("City", "");
-        var autoLocation = _settingsService.GetValue("AutoLocation", "true");
+        var token = CreateRefreshToken(cancellationToken);
 
-        if (string.IsNullOrEmpty(city) && autoLocation == "true")
+        try
         {
-            var location = await _locationProvider.GetLocationAsync(cancellationToken);
-            if (location != null)
+            var city = await _locationProvider.ResolveCityAsync(token);
+            if (string.IsNullOrEmpty(city))
             {
-                city = await _locationProvider.GetCityByCoordinatesAsync(
-                    location.Value.Latitude, location.Value.Longitude, cancellationToken);
-            }
-        }
+                var cached = await GetCachedWeatherAsync(markExpired: true);
+                if (!string.IsNullOrWhiteSpace(cached?.City))
+                {
+                    return await GetWeatherAsync(cached.City, token, notifyUser);
+                }
 
-        if (!string.IsNullOrEmpty(city))
+                if (notifyUser)
+                {
+                    _notificationService.ShowWarningMessage("定位失败，请检查网络或在设置中指定城市");
+                }
+
+                return cached;
+            }
+
+            return await GetWeatherAsync(city, token, notifyUser);
+        }
+        catch (OperationCanceledException)
         {
-            await GetWeatherAsync(city, cancellationToken);
+            return await GetCachedWeatherAsync();
+        }
+        finally
+        {
+            ClearRefreshToken();
+        }
+    }
+
+    public void CancelRefresh()
+    {
+        lock (_refreshLock)
+        {
+            _refreshCts?.Cancel();
         }
     }
 
@@ -153,43 +235,66 @@ public class WeatherService : IWeatherService, IDisposable
     {
         _settingsService.SetValue("City", city);
         _cachedWeather = null;
+        _lastFetchTime = DateTime.MinValue;
+
         if (File.Exists(_cacheFilePath))
         {
             File.Delete(_cacheFilePath);
         }
+
         return Task.CompletedTask;
     }
 
-    public async Task<bool> ValidateApiKeyAsync(string apiKey)
+    public Task<QWeatherValidationResult> ValidateApiKeyAsync(
+        string apiKey,
+        string? apiHost = null,
+        CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrEmpty(apiKey))
-            return false;
+        return _apiClient.ValidateAsync(apiKey, apiHost, cancellationToken);
+    }
 
-        try
+    public string GetEffectiveApiKey() => _apiClient.GetApiKey();
+
+    private CancellationToken CreateRefreshToken(CancellationToken external)
+    {
+        lock (_refreshLock)
         {
-            var url = $"https://devapi.qweather.com/v7/weather/now?location=101010100&key={apiKey}";
-            var response = await _httpClient.GetStringAsync(url);
-            var result = JsonSerializer.Deserialize<QWeatherNowResponse>(response);
-            return result?.Code == "200";
-        }
-        catch
-        {
-            return false;
+            _refreshCts?.Cancel();
+            _refreshCts?.Dispose();
+            _refreshCts = CancellationTokenSource.CreateLinkedTokenSource(external);
+            return _refreshCts.Token;
         }
     }
 
-    private async Task<string?> GetCityIdAsync(string city, string apiKey, CancellationToken cancellationToken)
+    private void ClearRefreshToken()
+    {
+        lock (_refreshLock)
+        {
+            _refreshCts?.Dispose();
+            _refreshCts = null;
+        }
+    }
+
+    private async Task<string?> GetCityIdAsync(string city, CancellationToken cancellationToken)
     {
         try
         {
-            var url = $"https://geoapi.qweather.com/v2/city/lookup?location={Uri.EscapeDataString(city)}&key={apiKey}";
-            var response = await _httpClient.GetStringAsync(url, cancellationToken);
+            var response = await _apiClient.GetAsync(
+                "/geo/v2/city/lookup",
+                $"location={Uri.EscapeDataString(city)}",
+                cancellationToken,
+                legacyHost: "geoapi.qweather.com",
+                legacyPath: "/v2/city/lookup");
             var result = JsonSerializer.Deserialize<QWeatherGeoResponse>(response);
 
             if (result?.Code == "200" && result.Locations?.Count > 0)
             {
                 return result.Locations[0].Id;
             }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
@@ -214,12 +319,24 @@ public class WeatherService : IWeatherService, IDisposable
         _notificationService.ShowWarningMessage(message);
     }
 
-    private string GetWeatherIconUri(string iconCode)
+    private static string FormatTemperature(string? value)
     {
-        if (string.IsNullOrEmpty(iconCode))
-            return "";
+        return string.IsNullOrWhiteSpace(value) ? "" : $"{value}°C";
+    }
 
-        return $"https://a.hecdn.net/img/common/icon/202106d/{iconCode}.png";
+    private static string FormatAirQuality(string? aqi, string? category)
+    {
+        if (string.IsNullOrWhiteSpace(aqi))
+        {
+            return "";
+        }
+
+        return string.IsNullOrWhiteSpace(category) ? $"空气 {aqi}" : $"空气{category} {aqi}";
+    }
+
+    private static string FormatHumidity(string? humidity)
+    {
+        return string.IsNullOrWhiteSpace(humidity) ? "" : $"湿度 {humidity}%";
     }
 
     private async Task SaveCacheAsync(WeatherInfo info)
@@ -236,7 +353,8 @@ public class WeatherService : IWeatherService, IDisposable
 
     public void Dispose()
     {
-        _httpClient.Dispose();
+        CancelRefresh();
+        ClearRefreshToken();
     }
 
     private class QWeatherNowResponse
@@ -258,6 +376,27 @@ public class WeatherService : IWeatherService, IDisposable
 
         [JsonPropertyName("icon")]
         public string? Icon { get; set; }
+
+        [JsonPropertyName("humidity")]
+        public string? Humidity { get; set; }
+    }
+
+    private class QWeatherForecastResponse
+    {
+        [JsonPropertyName("code")]
+        public string? Code { get; set; }
+
+        [JsonPropertyName("daily")]
+        public List<QWeatherDaily>? Daily { get; set; }
+    }
+
+    private class QWeatherDaily
+    {
+        [JsonPropertyName("tempMax")]
+        public string? TempMax { get; set; }
+
+        [JsonPropertyName("tempMin")]
+        public string? TempMin { get; set; }
     }
 
     private class QWeatherAirResponse
@@ -273,6 +412,9 @@ public class WeatherService : IWeatherService, IDisposable
     {
         [JsonPropertyName("aqi")]
         public string? Aqi { get; set; }
+
+        [JsonPropertyName("category")]
+        public string? Category { get; set; }
     }
 
     private class QWeatherGeoResponse

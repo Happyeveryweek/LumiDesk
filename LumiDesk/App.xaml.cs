@@ -1,7 +1,7 @@
 using System.Windows;
-using System.Windows.Threading;
-using System.Windows.Media;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using LumiDesk.Services;
 using LumiDesk.ViewModels;
@@ -19,37 +19,14 @@ public partial class App : Application
 
     public App()
     {
-        TryWriteStartupTrace("App.ctor");
-
 #if DEBUG
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 #endif
 
-        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-        {
-            TryWriteStartupTrace("AppDomain.UnhandledException", args.ExceptionObject as Exception);
-            TryShowStartupError(args.ExceptionObject as Exception, "AppDomain.UnhandledException");
-        };
-
         DispatcherUnhandledException += (_, args) =>
         {
-            TryWriteStartupTrace("DispatcherUnhandledException", args.Exception);
-            TryShowStartupError(args.Exception, "DispatcherUnhandledException");
+            Logger.LogError(args.Exception, "DispatcherUnhandledException");
             args.Handled = true;
-        };
-
-        TaskScheduler.UnobservedTaskException += (_, args) =>
-        {
-            TryWriteStartupTrace("UnobservedTaskException", args.Exception);
-            args.SetObserved();
-        };
-
-        AppDomain.CurrentDomain.FirstChanceException += (_, args) =>
-        {
-            if (args.Exception is System.Windows.Markup.XamlParseException)
-            {
-                TryWriteStartupTrace("FirstChanceException.XamlParseException", args.Exception);
-            }
         };
     }
 
@@ -62,23 +39,11 @@ public partial class App : Application
 
         try
         {
-            TryWriteStartupTrace("App.OnStartup.begin");
             var services = new ServiceCollection();
-            TryWriteStartupTrace("App.OnStartup.services.created");
-
-            TryWriteStartupTrace("App.OnStartup.ConfigureServices.begin");
             ConfigureServices(services);
-            TryWriteStartupTrace("App.OnStartup.ConfigureServices.done");
-
-            TryWriteStartupTrace("App.OnStartup.BuildServiceProvider.begin");
             Services = services.BuildServiceProvider();
-            TryWriteStartupTrace("App.OnStartup.BuildServiceProvider.done");
 
-            TryWriteStartupTrace("App.OnStartup.Resolve.NotificationService.begin");
             var notificationService = Services.GetRequiredService<INotificationService>();
-            TryWriteStartupTrace("App.OnStartup.Resolve.NotificationService.done");
-
-            TryWriteStartupTrace("App.OnStartup.SingleInstance.begin");
             _singleInstanceHelper = new SingleInstanceHelper(notificationService);
 
             if (!_singleInstanceHelper.TryAcquire())
@@ -88,89 +53,45 @@ public partial class App : Application
                 return;
             }
 
-            TryWriteStartupTrace("App.OnStartup.SingleInstance.acquired");
-            TryWriteStartupTrace("App.OnStartup.Resolve.SettingsService.begin");
             var settingsService = Services.GetRequiredService<ISettingsService>();
-            TryWriteStartupTrace("App.OnStartup.Resolve.SettingsService.done");
-
             await settingsService.InitializeAsync();
-            TryWriteStartupTrace("App.OnStartup.Settings.Initialize.begin");
-            TryWriteStartupTrace("App.OnStartup.Settings.Initialize.done");
 
-            TryWriteStartupTrace("App.OnStartup.Resolve.MainWindow.begin");
+            SyncStartupWithSettings();
+
             _mainWindow = Services.GetRequiredService<MainWindow>();
-            TryWriteStartupTrace("App.OnStartup.Resolve.MainWindow.done");
-
             var windowService = Services.GetRequiredService<IWindowService>() as WindowService;
-            TryWriteStartupTrace("App.OnStartup.WindowService.SetMainWindow.begin");
             windowService?.SetMainWindow(_mainWindow);
-            TryWriteStartupTrace("App.OnStartup.WindowService.SetMainWindow.done");
 
-            TryWriteStartupTrace("App.OnStartup.Resolve.HotkeyService.begin");
             _hotkeyService = Services.GetRequiredService<IHotkeyService>() as HotkeyService;
-            TryWriteStartupTrace("App.OnStartup.Resolve.HotkeyService.done");
 
-            TryWriteStartupTrace("App.OnStartup.MainWindow.AttachLoaded.begin");
-            _mainWindow.Loaded += (s, args) =>
+            _mainWindow.Loaded += (_, _) =>
             {
                 try
                 {
                     _hotkeyService?.Initialize(_mainWindow);
-                    var hotkey = settingsService.GetValue("Hotkey", "Ctrl+Alt+Space");
-                    if (!string.IsNullOrEmpty(hotkey))
-                    {
-                        _hotkeyService?.RegisterHotkey(hotkey, ToggleMainWindow);
-                    }
-
+                    RegisterGlobalHotkey();
                     ApplyInitialSettings();
                 }
                 catch (Exception ex)
                 {
-                    LogException(ex, "MainWindow.Loaded");
-                    TryWriteStartupTrace("MainWindow.Loaded.failed", ex);
+                    Logger.LogError(ex, "MainWindow.Loaded");
                 }
             };
-            TryWriteStartupTrace("App.OnStartup.MainWindow.AttachLoaded.done");
 
-            TryWriteStartupTrace("App.OnStartup.MainWindow.Show.begin");
-            try
-            {
-                _mainWindow.Show();
-                TryWriteStartupTrace("App.OnStartup.MainWindow.Show.done");
-            }
-            catch (Exception ex)
-            {
-                LogException(ex, "MainWindow.Show");
-                TryWriteStartupTrace("App.OnStartup.MainWindow.Show.failed", ex);
-                MessageBox.Show(
-                    $"主窗口显示失败：{ex.Message}\n启动诊断日志：{System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LumiDesk_startup.log")}",
-                    "LumiDesk 启动失败",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-                Shutdown(-1);
-                return;
-            }
+            _mainWindow.Show();
 
-            try
+            _trayService = Services.GetRequiredService<ITrayService>() as TrayService;
+            _trayService?.Initialize();
+            if (_trayService != null)
             {
-                _trayService = Services.GetRequiredService<ITrayService>() as TrayService;
-                _trayService?.Initialize();
-                if (_trayService != null)
-                {
-                    _trayService.TrayIconDoubleClick += OnTrayIconDoubleClick;
-                    _trayService.ExitRequested += OnExitRequested;
-                }
-            }
-            catch (Exception ex)
-            {
-                LogException(ex, "TrayService.Initialize");
-                TryWriteStartupTrace("TrayService.Initialize.failed", ex);
+                _trayService.TrayIconDoubleClick += OnTrayToggleWindow;
+                _trayService.SettingsRequested += OnTrayOpenSettings;
+                _trayService.ExitRequested += OnExitRequested;
             }
         }
         catch (Exception ex)
         {
-            LogException(ex, "App.OnStartup");
-            TryWriteStartupTrace("App.OnStartup.failed", ex);
+            Logger.LogError(ex, "App.OnStartup");
             MessageBox.Show(
                 $"启动失败：{ex.Message}\n请查看：{DirectoryHelper.LogsDirectory}",
                 "LumiDesk 启动失败",
@@ -180,36 +101,64 @@ public partial class App : Application
         }
     }
 
+    private void SyncStartupWithSettings()
+    {
+        var settingsService = Services.GetRequiredService<ISettingsService>();
+        var startupService = Services.GetRequiredService<IStartupService>();
+        var enabled = string.Equals(settingsService.GetValue("Startup", "false"), "true", StringComparison.OrdinalIgnoreCase);
+        if (!enabled && startupService.IsEnabled)
+        {
+            settingsService.SetValue("Startup", "true");
+            return;
+        }
+
+        startupService.SyncWithSetting(enabled);
+    }
+
+    private void RegisterGlobalHotkey()
+    {
+        var settingsService = Services.GetRequiredService<ISettingsService>();
+        var windowService = Services.GetRequiredService<IWindowService>();
+        var hotkey = settingsService.GetValue("Hotkey", "Ctrl+Alt+Space");
+
+        _hotkeyService?.UnregisterAll();
+        if (!string.IsNullOrWhiteSpace(hotkey))
+        {
+            _hotkeyService?.RegisterHotkey(hotkey, () =>
+            {
+                Current.Dispatcher.BeginInvoke(
+                    DispatcherPriority.Send,
+                    () => windowService.ToggleWindow());
+            });
+        }
+    }
+
     private void ApplyInitialSettings()
     {
         if (_mainWindow == null) return;
 
         var settingsService = Services.GetRequiredService<ISettingsService>();
+        var scheme = AppColorSchemeCatalog.NormalizeId(
+            settingsService.GetValue("ColorScheme", settingsService.GetValue("Theme", AppColorSchemeCatalog.DefaultSchemeId)));
+        AppColorSchemeCatalog.Apply(scheme);
+
+        Services.GetRequiredService<MainWindowViewModel>().ApplyWindowSettings();
+    }
+
+    private void OnTrayToggleWindow()
+    {
+        Services.GetRequiredService<IWindowService>().ToggleWindow();
+    }
+
+    private void OnTrayOpenSettings()
+    {
         var windowService = Services.GetRequiredService<IWindowService>();
-        var viewModel = Services.GetRequiredService<MainWindowViewModel>();
-
-        viewModel.ApplyWindowSettings();
-    }
-
-    private void ToggleMainWindow()
-    {
-        if (_mainWindow == null) return;
-
-        if (_mainWindow.IsVisible)
+        if (_mainWindow != null && !_mainWindow.IsVisible)
         {
-            _mainWindow.Hide();
+            windowService.ShowWindow();
         }
-        else
-        {
-            _mainWindow.Show();
-            _mainWindow.Activate();
-            _mainWindow.Focus();
-        }
-    }
 
-    private void OnTrayIconDoubleClick()
-    {
-        ToggleMainWindow();
+        Services.GetRequiredService<MainWindowViewModel>().OpenSettingsCommand.Execute(null);
     }
 
     private void OnExitRequested()
@@ -218,78 +167,30 @@ public partial class App : Application
         _trayService?.Dispose();
         _singleInstanceHelper?.Release();
 
-        _mainWindow?.Close();
+        if (_mainWindow != null)
+        {
+            _mainWindow.AllowShutdown = true;
+            _mainWindow.Close();
+        }
+
         Shutdown();
     }
 
     private void SetupExceptionHandling()
     {
-        AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
-            var exception = args.ExceptionObject as Exception;
-            LogException(exception, "AppDomain.UnhandledException");
+            if (args.ExceptionObject is Exception ex)
+            {
+                Logger.LogError(ex, "AppDomain.UnhandledException");
+            }
         };
 
-        DispatcherUnhandledException += (sender, args) =>
+        TaskScheduler.UnobservedTaskException += (_, args) =>
         {
-            LogException(args.Exception, "DispatcherUnhandledException");
-            args.Handled = true;
-        };
-
-        TaskScheduler.UnobservedTaskException += (sender, args) =>
-        {
-            LogException(args.Exception, "UnobservedTaskException");
+            Logger.LogError(args.Exception, "UnobservedTaskException");
             args.SetObserved();
         };
-    }
-
-    private void LogException(Exception? exception, string source)
-    {
-        if (exception == null) return;
-
-        try
-        {
-            var logPath = System.IO.Path.Combine(DirectoryHelper.LogsDirectory, $"error_{DateTime.Now:yyyyMMdd_HHmmss}.log");
-            var logContent = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {source}\n{exception.GetType().Name}: {exception.Message}\n{exception.StackTrace}\n";
-            System.IO.File.WriteAllText(logPath, logContent);
-        }
-        catch
-        {
-        }
-    }
-
-    private static void TryWriteStartupTrace(string message, Exception? exception = null)
-    {
-        try
-        {
-            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LumiDesk_startup.log");
-            var content = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}";
-            if (exception != null)
-            {
-                content += $"\n{exception.GetType().FullName}: {exception.Message}\n{exception.StackTrace}";
-            }
-            content += "\n\n";
-            System.IO.File.AppendAllText(path, content);
-        }
-        catch
-        {
-        }
-    }
-
-    private static void TryShowStartupError(Exception? exception, string source)
-    {
-        if (exception == null) return;
-        try
-        {
-            MessageBox.Show(
-                $"{source}\n{exception.GetType().Name}: {exception.Message}\n\n启动诊断日志：{System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LumiDesk_startup.log")}",
-                "LumiDesk 异常",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
-        }
-        catch
-        {
-        }
     }
 
     private void ConfigureServices(IServiceCollection services)
@@ -305,16 +206,28 @@ public partial class App : Application
         services.AddSingleton<IHotkeyService, HotkeyService>();
         services.AddSingleton<IStartupService, StartupService>();
         services.AddSingleton<ILayoutService, LayoutService>();
+        services.AddSingleton<QWeatherApiClient>();
         services.AddSingleton<ILocationProvider, LocationProvider>();
         services.AddSingleton<IWeatherService, WeatherService>();
         services.AddSingleton<IClockService, ClockService>();
         services.AddSingleton<INoteService, NoteService>();
         services.AddSingleton<ITodoService, TodoService>();
+        services.AddSingleton<ITodoBackupService, TodoBackupService>();
         services.AddSingleton<IShortcutService, ShortcutService>();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        if (Services.GetService(typeof(MainWindowViewModel)) is IDisposable disposableVm)
+        {
+            disposableVm.Dispose();
+        }
+
+        if (Services.GetService(typeof(ISettingsService)) is SettingsService settingsService)
+        {
+            settingsService.FlushPendingSaves();
+        }
+
         _hotkeyService?.Dispose();
         _trayService?.Dispose();
         _singleInstanceHelper?.Dispose();

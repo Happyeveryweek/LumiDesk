@@ -22,6 +22,16 @@ public partial class WidgetCardViewModel : ObservableObject
     public string WidgetKey => _layout.WidgetKey;
     public int Order => _layout.Order;
 
+    public string Title => WidgetKey switch
+    {
+        "Clock" => "时钟",
+        "Weather" => "天气",
+        "Shortcuts" => "快捷启动",
+        "Todos" => "待办",
+        "Notes" => "便签",
+        _ => WidgetKey
+    };
+
     public WidgetCardViewModel(WidgetLayout layout, ILayoutService layoutService)
     {
         _layout = layout;

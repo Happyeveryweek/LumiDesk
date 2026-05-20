@@ -1,31 +1,62 @@
 using System.Windows;
+using System.Windows.Threading;
+using LumiDesk.Helpers;
+using LumiDesk.Windows;
 
 namespace LumiDesk.Services;
 
 public class NotificationService : INotificationService
 {
-    public void ShowInfoMessage(string message)
+    private readonly object _toastLock = new();
+    private readonly List<ToastWindow> _activeToasts = new();
+
+    public void ShowInfoMessage(string message) => ShowToast(message, ToastKind.Info, 3500);
+
+    public void ShowWarningMessage(string message) => ShowToast(message, ToastKind.Warning, 5000);
+
+    public void ShowErrorMessage(string message) => ShowToast(message, ToastKind.Error, 6000);
+
+    public void ShowSuccessMessage(string message) => ShowToast(message, ToastKind.Success, 3500);
+
+    public bool ShowConfirmDialog(string message, string title = "确认") =>
+        CompactConfirmWindow.Show(message, title);
+
+    private void ShowToast(string message, ToastKind kind, int durationMs)
     {
-        MessageBox.Show(message, "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        var dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
+        dispatcher.BeginInvoke(() => EnqueueToast(message, kind, durationMs));
     }
 
-    public void ShowWarningMessage(string message)
+    private void EnqueueToast(string message, ToastKind kind, int durationMs)
     {
-        MessageBox.Show(message, "警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+        lock (_toastLock)
+        {
+            var stackIndex = _activeToasts.Count;
+            var toast = new ToastWindow(message, kind);
+            toast.Closed += (_, _) =>
+            {
+                lock (_toastLock)
+                {
+                    _activeToasts.Remove(toast);
+                    RepositionToasts();
+                }
+            };
+
+            _activeToasts.Add(toast);
+            toast.ShowWithAutoClose(durationMs, stackIndex);
+        }
     }
 
-    public void ShowErrorMessage(string message)
+    private void RepositionToasts()
     {
-        MessageBox.Show(message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-    }
-
-    public void ShowSuccessMessage(string message)
-    {
-        MessageBox.Show(message, "成功", MessageBoxButton.OK, MessageBoxImage.Information);
-    }
-
-    public bool ShowConfirmDialog(string message, string title = "确认")
-    {
-        return MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        for (var i = 0; i < _activeToasts.Count; i++)
+        {
+            ToastPlacementHelper.PositionNearAnchor(_activeToasts[i], stackIndex: i);
+        }
     }
 }

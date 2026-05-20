@@ -25,7 +25,7 @@
 ## 系统概述
 
 ### 应用定位
-LumiDesk 是运行于 Windows 11 的桌面侧边助手应用，以悬浮右侧面板形式呈现，集成天气、时钟、便签、待办事项、快捷启动等核心功能，帮助用户在不中断主要工作流的情况下快速访问信息和启动应用。
+LumiDesk 是运行于 Windows 11 的桌面侧边助手应用，以悬浮右侧面板形式呈现，集成时钟天气、待办事项、快捷启动等核心功能，帮助用户在不中断主要工作流的情况下快速访问信息和启动应用。
 
 ### 核心目标
 - **顺滑稳定**：耗时任务不阻塞 UI 线程，交互与动画顺滑，未处理异常不导致进程崩溃
@@ -46,7 +46,7 @@ LumiDesk 是运行于 Windows 11 的桌面侧边助手应用，以悬浮右侧�
 - 所有网络请求、数据库 IO、文件 IO 等耗时任务使用异步执行，不阻塞 UI 线程
 - 支持取消正在进行的后台任务（例如天气刷新、数据导入导出），用户取消操作在 200ms 内响应
 - 对高频 UI 更新进行节流/合批更新，避免频繁触发布局重排
-- 列表类 UI（便签列表、待办列表、快捷启动网格）采用虚拟化或分页策略，数据量增大时保持流畅
+- 列表类 UI（待办列表、快捷启动网格）采用虚拟化或分页策略，数据量增大时保持流畅
 
 ### 可靠性
 - 捕获关键异常并以用户可理解的方式提示，未处理异常不得导致进程直接崩溃
@@ -71,7 +71,7 @@ LumiDesk 是运行于 Windows 11 的桌面侧边助手应用，以悬浮右侧�
                      │
 ┌────────────────────▼────────────────┐
 │      Service Layer (业务逻辑)       │
-│  Weather/Clock/Note/Todo/Shortcut   │
+│  ClockWeather/Todo/Shortcut        │
 │  Tray/Hotkey/Window/Layout/Startup  │
 └────────────────────┬────────────────┘
                      │
@@ -111,7 +111,7 @@ LumiDesk 是运行于 Windows 11 的桌面侧边助手应用，以悬浮右侧�
 - Service 层不得直接操作 WPF 控件；仅返回模型或通过事件/回调通知 ViewModel
 - ViewModel 仅在最终需要更新绑定属性时切回 UI 线程，避免在 UI 线程执行 I/O 或复杂计算
 - 拖拽预览、列表刷新、天气状态切换等高频 UI 更新采用节流/合批策略，默认节流窗口 50-100ms
-- 便签和待办列表使用支持虚拟化的列表控件（`ListBox` / `ListView` + `VirtualizingStackPanel`）；快捷启动区固定最多 8 项，无需额外虚拟化
+- 待办列表使用支持虚拟化的列表控件（`ListBox` / `ListView` + `VirtualizingStackPanel`）；快捷启动区固定最多 8 项，无需额外虚拟化
 
 #### 异常、日志与用户提示
 - App 启动时注册 `DispatcherUnhandledException`、`AppDomain.CurrentDomain.UnhandledException`、`TaskScheduler.UnobservedTaskException`
@@ -167,11 +167,9 @@ LumiDesk 是运行于 Windows 11 的桌面侧边助手应用，以悬浮右侧�
   - 最小化按钮：隐藏到托盘
 
 #### 卡片排列顺序（从上到下）
-1. 时钟区域（时间、日期、星期）
-2. 天气卡片
-3. 快捷启动区
-4. 待办区
-5. 便签区
+1. 时钟天气区域（时间、日期、天气信息）
+2. 快捷启动区
+3. 待办区
 
 #### UI 样式
 - **背景**：毛玻璃效果（Mica 或 Acrylic，透明度 85% 可调）
@@ -199,17 +197,18 @@ LumiDesk 是运行于 Windows 11 的桌面侧边助手应用，以悬浮右侧�
 
 #### 布局数据
 - WidgetLayout 字段：Order、Height、IsLocked（默认锁定）
-- 默认顺序：Clock → Weather → Shortcuts → Todos → Notes
+- 默认顺序：ClockWeather → Shortcuts → Todos
 
 ---
 
-### 2. 时钟模块 (Clock)
+### 2. 时钟天气模块 (ClockWeather)
 
 #### 职责
 - 实时显示当前时间、日期、星期
-- 高精度刷新（秒级更新）
+- 获取和缓存天气数据
+- 支持城市自动定位和手动设置
 
-#### 数据结构
+#### 时钟数据结构
 ```csharp
 public class ClockInfo
 {
@@ -220,28 +219,7 @@ public class ClockInfo
 }
 ```
 
-#### 实现细节
-- 更新频率：1Hz（每秒）
-- 刷新延迟：< 100ms
-- 错误处理：显示上次有效数据 + 错误提示图标
-- 异常恢复：自动重试
-
-#### ViewModel 属性
-```
-ClockInfo: Binding
-IsErrorVisible: bool
-LastValidTime: DateTime
-```
-
----
-
-### 3. 天气模块 (Weather)
-
-#### 职责
-- 获取和缓存天气数据
-- 支持城市自动定位和手动设置
-
-#### 数据结构
+#### 天气数据结构
 ```csharp
 public class WeatherInfo
 {
@@ -249,15 +227,22 @@ public class WeatherInfo
     public string Temperature { get; set; }      // 当前温度
     public string WeatherDesc { get; set; }      // 天气描述
     public string AirQuality { get; set; }       // 空气质量指数
+    public string Humidity { get; set; }         // 湿度
     public string MaxTemp { get; set; }          // 最高温
     public string MinTemp { get; set; }          // 最低温
-    public string IconUri { get; set; }          // 天气图标资源 URI 或本地缓存路径
+    public string IconCode { get; set; }         // 和风天气图标代码
     public DateTime FetchTime { get; set; }
     public bool IsExpired { get; set; }
 }
 ```
 
-#### 缓存策略
+#### 时钟实现细节
+- 更新频率：1Hz（每秒）
+- 刷新延迟：< 100ms
+- 错误处理：显示上次有效数据 + 错误提示图标
+- 异常恢复：自动重试
+
+#### 天气缓存策略
 - **缓存位置**：`%LOCALAPPDATA%\LumiDesk\weather_cache.json`
 - **缓存有效期**：30 分钟
 - **格式**：JSON 文件
@@ -269,19 +254,19 @@ public class WeatherInfo
   "temperature": "25°C",
   "weatherDesc": "晴",
   "airQuality": "优",
+  "humidity": "60%",
   "maxTemp": "28°C",
   "minTemp": "18°C",
-  "fetchTime": "2026-05-17T10:30:00Z",
-  "expiresAt": "2026-05-17T11:00:00Z"
+  "iconCode": "104",
+  "fetchTime": "2026-05-17T10:30:00Z"
 }
 ```
 
 #### 定位策略
 1. 启动时：读取 Settings 表中的城市设置
 2. 如未设置：执行自动定位
-   - 优先使用 Windows 地理位置 API（WinRT `Geolocator`）获取精确坐标
-   - 若地理位置 API 不可用或超时（3 秒），降级到 IP-based 定位
-   - IP-based 定位通过 IP 归属地解析服务获取城市信息
+   - 优先使用和风天气 IP 定位 API 获取城市
+   - 若 IP 定位不可用或超时，降级到 ipapi.co 定位获取坐标，再通过和风天气逆地理编码获取城市
    - 定位失败时提示用户在 SettingsWindow 中手动指定城市
 3. 用户修改：立即清除缓存并重新获取
 
@@ -289,19 +274,19 @@ public class WeatherInfo
 ```csharp
 public class LocationProvider
 {
-    // 方案1：Windows 地理位置 API（精确度高，但需用户授权）
-    private async Task<string> GetLocationByGeoApiAsync()
-    // 方案2：IP-based 定位（无需授权，快速，精度一般）
-    private async Task<string> GetLocationByIpAsync()
+    // 方案1：和风天气 IP 定位（快速，精度到城市级）
+    private async Task<string?> GetCityByQWeatherIpAsync()
+    // 方案2：IP 坐标定位 + 逆地理编码
+    private async Task<string?> GetCityByCoordinatesAsync()
     // 主方法：尝试方案1，失败后降级到方案2
-    public async Task<string> GetCurrentCityAsync()
+    public async Task<string?> ResolveCityAsync()
 }
 ```
 
 #### 和风天气 API 集成
 - **API Provider**：https://dev.qweather.com/
 - **必要参数**：
-  - `key`：API Key（用户配置）
+  - `X-QW-Api-Key`：API Key（Header 认证，支持个人 API Host）
   - `location`：城市代码或名称
   - `lang`：zh（中文）
 - **建议接口拆分**：
@@ -311,9 +296,9 @@ public class LocationProvider
 - **聚合方式**：WeatherService 在后台并发请求多个端点并合并为单个 `WeatherInfo`，仅在全部完成或部分可降级完成后更新 UI
 
 #### 天气图标策略
-- 首选使用和风天气返回的天气代码映射本地资源图标，避免每次刷新额外下载图标
-- 本地图标缺失时允许降级使用远程图标 URL 或通用占位图标
-- UI 绑定统一使用可缓存的本地路径或资源 URI，避免滚动/刷新期间反复触发网络图片加载
+- 使用和风天气返回的天气代码（IconCode）映射本地 QWeather Icons 字体图标
+- 本地图标缺失时允许降级使用通用占位图标
+- UI 绑定统一使用 IconCode，通过 Converter 映射为字体图标
 
 - **调用流程**
   ```
@@ -321,7 +306,7 @@ public class LocationProvider
   → 网络请求 → 成功？缓存并返回 → 失败？返回上次缓存 + 过期提示
   ```
 
-#### 错误处理
+#### 天气错误处理
 | 场景 | 处理 |
 |------|------|
 | 网络请求失败 | 返回最近缓存 + "数据可能已过期" |
@@ -331,74 +316,7 @@ public class LocationProvider
 
 ---
 
-### 4. 便签模块 (Note)
-
-#### 职责
-- 便签数据管理（CRUD）
-- 便签编辑界面
-- 便签列表展示
-
-#### 数据结构
-```csharp
-public class NoteItem
-{
-    public int Id { get; set; }
-    public string Title { get; set; }
-    public string Content { get; set; }
-    public string Color { get; set; }          // 十六进制颜色，如 #FF5733
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
-}
-```
-
-#### 预设颜色
-| 名称 | Hex Color | RGB |
-|------|-----------|-----|
-| 红色 | #FF5733 | (255, 87, 51) |
-| 橙色 | #FFA500 | (255, 165, 0) |
-| 黄色 | #FFD700 | (255, 215, 0) |
-| 绿色 | #4CAF50 | (76, 175, 80) |
-| 蓝色 | #2196F3 | (33, 150, 243) |
-| 紫色 | #9C27B0 | (156, 39, 176) |
-
-#### MainWindow 便签列表
-- 显示模式：竖向列表
-- 每条便签显示：
-  - 标题（完整）
-  - 内容摘要（最多 50 字）
-  - 颜色条形标记
-  - 最后修改时间（可选）
-
-- 排序：按 UpdatedAt 降序（最新优先）
-
-#### NoteEditorWindow 界面
-- 标题输入框：TextBox，单行，最多 100 字
-- 内容编辑区：RichTextBox 或 TextBox，多行，最多 5000 字
-- 颜色选择器：6 个颜色按钮网格
-- 操作按钮：保存 | 取消
-- 快捷键：Ctrl+S 保存，Esc 关闭
-
-#### 上下文菜单
-右键点击便签：
-- 编辑
-- 删除
-
-删除确认对话框：
-```
-"确定要删除这条便签吗？此操作不可撤销。"
-[删除] [取消]
-```
-
-#### 业务流程
-```
-新建 → NoteEditorWindow(空) → 输入内容 → 保存 → 插入数据库 → 刷新列表
-编辑 → 点击便签 → NoteEditorWindow(加载数据) → 修改 → 保存 → 更新数据库 → 刷新列表
-删除 → 右键 → 确认 → 删除数据库记录 → 刷新列表
-```
-
----
-
-### 5. 待办事项模块 (Todo)
+### 3. 待办事项模块 (Todo)
 
 #### 职责
 - 待办事项数据管理
@@ -413,9 +331,12 @@ public class TodoItem
     public string Title { get; set; }
     public bool IsCompleted { get; set; }      // 完成状态
     public DateTime? DueDate { get; set; }     // 到期日期
+    public TodoPriority Priority { get; set; } // 优先级
     public DateTime CreatedAt { get; set; }
     public DateTime? CompletedAt { get; set; } // 完成时间
 }
+
+public enum TodoPriority { Low, Medium, High }
 ```
 
 #### 查询范围与排序
@@ -458,7 +379,7 @@ public class TodoItem
 
 ---
 
-### 6. 快捷启动模块 (Shortcut)
+### 4. 快捷启动模块 (Shortcut)
 
 #### 职责
 - 快捷启动项管理
@@ -536,7 +457,7 @@ public class ShortcutItem
 
 ---
 
-### 7. 设置模块 (Settings)
+### 5. 设置模块 (Settings)
 
 #### 职责
 - 用户偏好设置管理
@@ -645,7 +566,7 @@ Value: "C:\Path\To\LumiDesk.exe"
 
 ---
 
-### 8. 窗口管理模块
+### 6. 窗口管理模块
 
 #### 需求
 
@@ -682,19 +603,6 @@ private void Window_LocationChanged(object sender, EventArgs e)
 
 ### 核心模型
 
-#### NoteItem
-```csharp
-public class NoteItem
-{
-    public int Id { get; set; }
-    public string Title { get; set; }
-    public string Content { get; set; }
-    public string Color { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
-}
-```
-
 #### TodoItem
 ```csharp
 public class TodoItem
@@ -703,9 +611,12 @@ public class TodoItem
     public string Title { get; set; }
     public bool IsCompleted { get; set; }
     public DateTime? DueDate { get; set; }
+    public TodoPriority Priority { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 }
+
+public enum TodoPriority { Low, Medium, High }
 ```
 
 #### ShortcutItem
@@ -737,7 +648,7 @@ public class AppSetting
 ```csharp
 public class WidgetLayout
 {
-    public string WidgetKey { get; set; } // Clock/Weather/Shortcuts/Todos/Notes
+    public string WidgetKey { get; set; } // ClockWeather/Shortcuts/Todos
     public int Order { get; set; }
     public double Height { get; set; }
     public bool IsLocked { get; set; }
@@ -752,10 +663,12 @@ public class WeatherInfo
     public string Temperature { get; set; }
     public string WeatherDesc { get; set; }
     public string AirQuality { get; set; }
+    public string Humidity { get; set; }
     public string MaxTemp { get; set; }
     public string MinTemp { get; set; }
-    public string IconUri { get; set; }
+    public string IconCode { get; set; }
     public DateTime FetchTime { get; set; }
+    public bool IsExpired { get; set; }
 }
 ```
 
@@ -767,20 +680,6 @@ public class WeatherInfo
 `%LOCALAPPDATA%\LumiDesk\LumiDesk.db`
 
 ### 表结构
-
-#### Notes 表
-```sql
-CREATE TABLE Notes (
-    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-    Title TEXT NOT NULL,
-    Content TEXT,
-    Color TEXT NOT NULL DEFAULT '#FFFFFF',
-    CreatedAt TEXT NOT NULL,
-    UpdatedAt TEXT NOT NULL
-);
-
-CREATE INDEX idx_notes_updated_at ON Notes(UpdatedAt DESC);
-```
 
 #### Todos 表
 ```sql
@@ -948,27 +847,34 @@ LumiDesk/
 │       ├── Views/                      # XAML 视图
 │       │   ├── MainWindow.xaml
 │       │   ├── SettingsWindow.xaml
-│       │   ├── NoteEditorWindow.xaml
-│       │   └── AddShortcutWindow.xaml
+│       │   ├── TodoEditWindow.xaml
+│       │   └── Windows/
+│       │       ├── ToastWindow.xaml
+│       │       └── CompactConfirmWindow.xaml
 │       │
 │       ├── ViewModels/                 # MVVM ViewModels（构造函数注入 Service）
 │       │   ├── MainWindowViewModel.cs
 │       │   ├── SettingsViewModel.cs
-│       │   ├── NoteEditorViewModel.cs
-│       │   └── AddShortcutViewModel.cs
+│       │   ├── TodoEditViewModel.cs
+│       │   ├── WidgetCardViewModel.cs
+│       │   └── ColorSchemeOptionViewModel.cs
 │       │
 │       ├── Models/                     # 数据模型
-│       │   ├── NoteItem.cs
 │       │   ├── TodoItem.cs
+│       │   ├── TodoPriority.cs
+│       │   ├── TodoDatePreset.cs
 │       │   ├── ShortcutItem.cs
 │       │   ├── WeatherInfo.cs
-│       │   └── ClockInfo.cs
+│       │   ├── ClockInfo.cs
+│       │   ├── CalendarDayItem.cs
+│       │   └── WidgetLayout.cs
 │       │
 │       ├── Services/                   # 业务逻辑服务
-│       │   ├── NoteService.cs
 │       │   ├── TodoService.cs
+│       │   ├── TodoBackupService.cs
 │       │   ├── ShortcutService.cs
 │       │   ├── WeatherService.cs
+│       │   ├── QWeatherApiClient.cs
 │       │   ├── ClockService.cs
 │       │   ├── SettingsService.cs
 │       │   ├── StartupService.cs
@@ -976,53 +882,54 @@ LumiDesk/
 │       │   ├── HotkeyService.cs
 │       │   ├── WindowService.cs
 │       │   ├── LayoutService.cs
-│       │   └── DatabaseService.cs
+│       │   ├── DatabaseService.cs
+│       │   ├── NoteService.cs              # 便签服务（保留数据库兼容，UI 已移除）
+│       │   └── NotificationService.cs
 │       │
-│       ├── Data/                       # 数据访问层
-│       │   ├── DbContext.cs
-│       │   └── Migrations/
+│       ├── Helpers/                    # 工具类
+│       │   ├── LocationProvider.cs
+│       │   ├── ConfigSecretProtector.cs
+│       │   ├── WeatherApiDefaults.cs
+│       │   ├── WeatherIconResolver.cs
+│       │   ├── CalendarDayBuilder.cs
+│       │   ├── TodoSortHelper.cs
+│       │   ├── ShortcutLaunchHelper.cs
+│       │   ├── ShortcutLimitHelper.cs
+│       │   ├── AppIconHelper.cs
+│       │   ├── ModuleIconHelper.cs
+│       │   ├── AppColorSchemeCatalog.cs
+│       │   ├── Debouncer.cs
+│       │   └── ...更多工具类
+│       │
+│       ├── Controls/
+│       │   └── TodoSwipeRow.xaml
 │       │
 │       ├── Resources/                  # 资源文件
 │       │   ├── Themes/
 │       │   │   ├── Light.xaml
-│       │   │   └── Dark.xaml
-│       │   ├── Strings.resx            # 多语言字符串
-│       │   └── Icons/
-│       │
-│       ├── Helpers/                    # 工具类
-│       │   ├── IconExtractor.cs
-│       │   ├── WindowHelper.cs
-│       │   ├── FilePathValidator.cs
-│       │   └── LocationProvider.cs
+│       │   │   ├── Dark.xaml
+│       │   │   └── Shared.xaml
+│       │   └── WeatherIcons/
 │       │
 │       ├── App.xaml
-│       ├── App.xaml.cs
+│       │   App.xaml.cs
 │       └── LumiDesk.csproj
 │
 ├── tests/
 │   └── LumiDesk.Tests/
-│       ├── Services/
-│       │   ├── NoteServiceTests.cs
-│       │   ├── TodoServiceTests.cs
-│       │   ├── ShortcutServiceTests.cs
-│       │   ├── LayoutServiceTests.cs
-│       │   └── DatabaseServiceTests.cs
+│       ├── TodoServiceTests.cs
+│       ├── TodoSortHelperTests.cs
+│       ├── ShortcutServiceTests.cs
+│       ├── WeatherServiceTests.cs
+│       ├── WeatherIconResolverTests.cs
+│       ├── DatabaseServiceTests.cs
+│       ├── SettingsServiceTests.cs
+│       ├── StartupServiceTests.cs
 │       └── LumiDesk.Tests.csproj
 │
 ├── docs/
 │   ├── DESIGN.md                       # 本文档
-│   ├── ARCHITECTURE.md
 │   └── DEVELOPMENT_PLAN.md
-│
-├── .copilot/
-│   └── instructions.md                 # Copilot 编码规则
-│
-├── .kiro/
-│   ├── specs/
-│   │   └── lumi-desk/
-│   │       └── requirements.md         # 需求文档
-│   └── steering/
-│       └── coding-rules.md             # 编码规范
 │
 └── README.md
 ```
@@ -1189,8 +1096,7 @@ LumiDesk/
 - [ ] MainWindow 基础布局
 - [ ] 时钟模块
 - [ ] 天气模块（包括 API 集成）
-- [ ] 便签模块（CRUD）
-- [ ] 待办模块（CRUD）
+- [ ] 待办模块（CRUD + 优先级 + 到期日期）
 - [ ] 快捷启动模块（CRUD）
 
 ### Phase 3：系统集成与优化（第 6-7 周）
@@ -1226,24 +1132,13 @@ LumiDesk/
 ```csharp
 public interface IWeatherService
 {
-    Task<WeatherInfo> GetCurrentWeatherAsync(string city, CancellationToken cancellationToken = default);
-    Task<WeatherInfo> GetCachedWeatherAsync();
-    Task RefreshWeatherAsync(CancellationToken cancellationToken = default);
+    Task<WeatherInfo?> GetWeatherAsync(string city, CancellationToken cancellationToken = default, bool notifyUser = true);
+    Task<WeatherInfo?> GetCachedWeatherAsync();
+    Task<WeatherInfo?> RefreshWeatherAsync(CancellationToken cancellationToken = default, bool notifyUser = true);
+    void CancelRefresh();
     Task SetCityAsync(string city);
-    Task<bool> ValidateApiKeyAsync(string apiKey);
-}
-```
-
-### NoteService API
-
-```csharp
-public interface INoteService
-{
-    Task<int> CreateNoteAsync(NoteItem note);
-    Task UpdateNoteAsync(NoteItem note);
-    Task DeleteNoteAsync(int id);
-    Task<NoteItem> GetNoteAsync(int id);
-    Task<IEnumerable<NoteItem>> GetAllNotesAsync();
+    Task<QWeatherValidationResult> ValidateApiKeyAsync(string apiKey, string? apiHost = null, CancellationToken cancellationToken = default);
+    string GetEffectiveApiKey();
 }
 ```
 
@@ -1252,11 +1147,15 @@ public interface INoteService
 ```csharp
 public interface ITodoService
 {
+    Task<List<TodoItem>> GetAllTodosAsync();
+    Task<TodoItem?> GetTodoAsync(int id);
     Task<int> CreateTodoAsync(TodoItem todo);
+    Task UpdateTodoAsync(TodoItem todo);
+    Task DeleteTodoAsync(int id);
+    Task ToggleCompleteAsync(int id);
     Task MarkCompletedAsync(int id);
     Task MarkUncompletedAsync(int id);
-    Task DeleteTodoAsync(int id);
-    Task<IEnumerable<TodoItem>> GetTodayTodosAsync();
+    Task<List<TodoItem>> GetTodayTodosAsync();
 }
 ```
 
@@ -1275,6 +1174,6 @@ public interface IShortcutService
 
 ---
 
-**文档版本**: 1.2  
-**最后审阅**: 2026-05-18  
-**下一个审阅周期**: 开发进入 Phase 2 时更新
+**文档版本**: 1.3  
+**最后审阅**: 2026年5月20日  
+**下一个审阅周期**: 代码与文档对齐后更新

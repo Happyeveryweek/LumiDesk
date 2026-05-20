@@ -170,7 +170,7 @@ public class DatabaseServiceTests
             reader => reader.GetString(0)
         );
 
-        var expectedKeys = new[] { "AutoLocation", "City", "DatabaseVersion", "Hotkey", "PanelWidth", "Startup", "Theme", "TopMost", "WeatherApiKey", "WidgetLayout", "WindowOpacity" };
+        var expectedKeys = new[] { "AutoLocation", "City", "DatabaseVersion", "Hotkey", "PanelWidth", "Startup", "Theme", "TopMost", "WeatherApiHost", "WeatherApiKey", "WidgetLayout", "WindowOpacity" };
         Assert.Equal(expectedKeys.Length, settings.Count);
         
         foreach (var key in expectedKeys)
