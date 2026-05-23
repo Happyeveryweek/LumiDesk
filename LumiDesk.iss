@@ -6,7 +6,7 @@
 ; If you use the recommended command, change MyAppSourceDir below to "publish\win-x64".
 
 #define MyAppName "LumiDesk"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "LumiDesk"
 #define MyAppURL "https://www.example.com/"
 #define MyAppExeName "LumiDesk.exe"
