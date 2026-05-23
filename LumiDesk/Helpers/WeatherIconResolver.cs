@@ -1,19 +1,22 @@
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Windows;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using System.Xml.Linq;
 
 namespace LumiDesk.Helpers;
 
 /// <summary>
-/// 解析天气图标：优先 Icons8 彩色 PNG，否则使用本地和风图标字体。
+/// 解析天气图标：按和风天气图标代码加载本地 QWeather SVG。
 /// </summary>
 public static partial class WeatherIconResolver
 {
-    private static readonly string[] Icons8Folders =
+    private const string FallbackCode = "999";
+
+    private static readonly string[] QWeatherSvgFolders =
     [
-        Path.Combine("icon", "Icons8"),
-        Path.Combine("Assets", "Weather", "Icons8")
+        Path.Combine("icon", "QWeather-Icons-1.8.0", "icons"),
+        Path.Combine("Assets", "Weather", "QWeather-Icons")
     ];
 
     private static readonly string[] QWeatherCssFiles =
@@ -23,43 +26,24 @@ public static partial class WeatherIconResolver
     ];
 
     private static readonly Lazy<IReadOnlyDictionary<string, char>> GlyphMap = new(LoadGlyphMap);
-
-    private static readonly Dictionary<string, string> Icons8ByCode = BuildIcons8CodeMap();
-
-    private static readonly (string[] Keywords, string File)[] Icons8ByDescription =
-    [
-        (["雷", "风暴", "电"], "icons8-可能有风暴-100.png"),
-        (["暴雪"], "icons8-暴风雪-100.png"),
-        (["雪"], "icons8-下雪的晴天-100.png"),
-        (["雾", "霾", "沙", "尘"], "icons8-雾天-100.png"),
-        (["暴雨", "大雨", "倾盆", "瓢泼"], "icons8-瓢泼大雨-100.png"),
-        (["中雨", "大雨"], "icons8-倾盆大雨-100.png"),
-        (["小雨", "阵雨"], "icons8-小雨-100.png"),
-        (["雨"], "icons8-雨-100.png"),
-        (["阴", "多云"], "icons8-云-100.png"),
-        (["风"], "icons8-有风的天气-100.png"),
-        (["晴"], "icons8-白天晴间多云-100.png"),
-    ];
+    private static readonly Dictionary<string, ImageSource> SvgCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Lock SvgCacheLock = new();
 
     public static WeatherIconDisplay Resolve(string? iconCode, string? weatherDescription)
     {
         var code = NormalizeIconCode(iconCode, weatherDescription);
-        var desc = weatherDescription ?? string.Empty;
-
-        var icons8Path = TryResolveIcons8Path(code, desc);
-        if (icons8Path != null)
+        var palette = GetPalette(code);
+        var image = ResolveQWeatherSvg(code, palette)
+            ?? ResolveQWeatherSvg(FallbackCode, GetPalette(FallbackCode));
+        if (image != null)
         {
-            var image = LoadBitmap(icons8Path);
-            if (image != null)
+            return new WeatherIconDisplay
             {
-                return new WeatherIconDisplay
-                {
-                    UseImage = true,
-                    ImageSource = image,
-                    Glyph = string.Empty,
-                    GlyphForeground = Brushes.Transparent
-                };
-            }
+                UseImage = true,
+                ImageSource = image,
+                Glyph = string.Empty,
+                GlyphForeground = Brushes.Transparent
+            };
         }
 
         var glyph = ResolveQWeatherGlyph(code);
@@ -97,117 +81,109 @@ public static partial class WeatherIconResolver
         };
     }
 
-    private static string? TryResolveIcons8Path(string code, string weatherDescription)
+    private static ImageSource? ResolveQWeatherSvg(string code, WeatherIconPalette palette)
     {
-        if (Icons8ByCode.TryGetValue(code, out var file))
+        var path = ResolveQWeatherSvgPath(code);
+        if (path == null)
         {
-            var path = GetIcons8FilePath(file);
-            if (path != null)
+            return null;
+        }
+
+        var cacheKey = $"{path}|{palette.Fill}|{palette.Stroke}|{palette.Accent}";
+        lock (SvgCacheLock)
+        {
+            if (SvgCache.TryGetValue(cacheKey, out var cached))
             {
-                return path;
+                return cached;
             }
         }
 
-        if (int.TryParse(code, out var numericCode))
-        {
-            var ranged = numericCode switch
-            {
-                >= 150 and <= 153 => "icons8-夜晚晴间多云-100.png",
-                >= 300 and <= 304 => "icons8-雨-100.png",
-                >= 305 and <= 309 => "icons8-小雨-100.png",
-                >= 310 and <= 318 => "icons8-倾盆大雨-100.png",
-                350 or 351 or 399 => "icons8-雨-100.png",
-                >= 400 and <= 402 => "icons8-下雪的晴天-100.png",
-                (>= 403 and <= 410) or 456 or 457 or 499 => "icons8-暴风雪-100.png",
-                >= 500 and <= 515 => ResolveFogIcons8File(numericCode),
-                _ => null
-            };
-
-            if (ranged != null)
-            {
-                var path = GetIcons8FilePath(ranged);
-                if (path != null)
-                {
-                    return path;
-                }
-            }
-        }
-
-        foreach (var (keywords, icons8File) in Icons8ByDescription)
-        {
-            if (keywords.Any(keyword => weatherDescription.Contains(keyword, StringComparison.Ordinal)))
-            {
-                var path = GetIcons8FilePath(icons8File);
-                if (path != null)
-                {
-                    return path;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private static Dictionary<string, string> BuildIcons8CodeMap() => new()
-    {
-        ["100"] = "icons8-白天晴间多云-100.png",
-        ["101"] = "icons8-白天晴间多云-100.png",
-        ["102"] = "icons8-白天晴间多云-100.png",
-        ["103"] = "icons8-云-100.png",
-        ["104"] = "icons8-云-100.png",
-        ["150"] = "icons8-夜晚晴间多云-100.png",
-        ["151"] = "icons8-夜晚晴间多云-100.png",
-        ["152"] = "icons8-夜晚晴间多云-100.png",
-        ["153"] = "icons8-夜晚晴间多云-100.png",
-        ["302"] = "icons8-可能有风暴-100.png",
-        ["303"] = "icons8-可能有风暴-100.png",
-        ["304"] = "icons8-可能有风暴-100.png",
-        ["311"] = "icons8-阴雨天气-100.png",
-        ["312"] = "icons8-阴雨天气-100.png",
-        ["313"] = "icons8-多云兼雨-100.png",
-        ["900"] = "icons8-天气-100.png",
-        ["901"] = "icons8-天气-100.png",
-        ["999"] = "icons8-天气-100.png",
-    };
-
-    private static string ResolveFogIcons8File(int numericCode)
-    {
-        return numericCode is >= 502 and <= 515 && numericCode % 2 == 0
-            ? "icons8-雾夜-100.png"
-            : "icons8-雾天-100.png";
-    }
-
-    private static string? GetIcons8FilePath(string fileName)
-    {
-        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        foreach (var folder in Icons8Folders)
-        {
-            var path = Path.Combine(baseDir, folder, fileName);
-            if (File.Exists(path))
-            {
-                return path;
-            }
-        }
-
-        return null;
-    }
-
-    private static BitmapImage? LoadBitmap(string path)
-    {
         try
         {
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.UriSource = new Uri(path, UriKind.Absolute);
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.EndInit();
+            var document = XDocument.Load(path);
+            var root = document.Root;
+            if (root == null)
+            {
+                return null;
+            }
+
+            var viewBox = ParseViewBox(root.Attribute("viewBox")?.Value);
+            var group = new DrawingGroup();
+            group.ClipGeometry = new RectangleGeometry(viewBox);
+
+            var paths = root
+                .Descendants()
+                .Where(element => element.Name.LocalName == "path")
+                .Select(element => element.Attribute("d")?.Value)
+                .Where(data => !string.IsNullOrWhiteSpace(data))
+                .ToList();
+
+            for (var i = 0; i < paths.Count; i++)
+            {
+                var geometry = Geometry.Parse(paths[i]!);
+                geometry.Freeze();
+
+                var brush = CreateBrush(i == 0 ? palette.Fill : palette.Accent);
+                var pen = new Pen(CreateBrush(palette.Stroke), palette.StrokeThickness);
+                pen.Freeze();
+                group.Children.Add(new GeometryDrawing(brush, pen, geometry));
+            }
+
+            group.Freeze();
+            var image = new DrawingImage(group);
             image.Freeze();
+
+            lock (SvgCacheLock)
+            {
+                SvgCache[cacheKey] = image;
+            }
+
             return image;
         }
         catch
         {
             return null;
         }
+    }
+
+    private static string? ResolveQWeatherSvgPath(string code)
+    {
+        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        foreach (var folder in QWeatherSvgFolders)
+        {
+            var iconDir = Path.Combine(baseDir, folder);
+            var filledPath = Path.Combine(iconDir, $"{code}-fill.svg");
+            if (File.Exists(filledPath))
+            {
+                return filledPath;
+            }
+
+            var outlinePath = Path.Combine(iconDir, $"{code}.svg");
+            if (File.Exists(outlinePath))
+            {
+                return outlinePath;
+            }
+        }
+
+        return null;
+    }
+
+    private static Rect ParseViewBox(string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            var parts = value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 4
+                && double.TryParse(parts[0], out var x)
+                && double.TryParse(parts[1], out var y)
+                && double.TryParse(parts[2], out var width)
+                && double.TryParse(parts[3], out var height))
+            {
+                return new Rect(x, y, width, height);
+            }
+        }
+
+        return new Rect(0, 0, 16, 16);
     }
 
     private static string ResolveQWeatherGlyph(string code)
@@ -227,25 +203,37 @@ public static partial class WeatherIconResolver
 
     private static Brush GetGlyphBrush(string code)
     {
+        var brush = CreateBrush(GetPalette(code).Fill);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static WeatherIconPalette GetPalette(string code)
+    {
         if (!int.TryParse(code, out var numeric))
         {
-            return new SolidColorBrush(Color.FromRgb(0x90, 0xA4, 0xAE));
+            return new WeatherIconPalette("#D4E4EB", "#EDF8FC", "#A9C1CC", 0.26);
         }
 
-        var color = numeric switch
+        return numeric switch
         {
-            100 => Color.FromRgb(0xFF, 0xB3, 0x00),
-            >= 101 and <= 104 => Color.FromRgb(0x90, 0xA4, 0xAE),
-            >= 150 and <= 153 => Color.FromRgb(0x7E, 0x8C, 0xDB),
-            >= 300 and <= 399 => Color.FromRgb(0x42, 0xA5, 0xF5),
-            >= 400 and <= 499 => Color.FromRgb(0x81, 0xD4, 0xFA),
-            >= 500 and <= 515 => Color.FromRgb(0xB0, 0xBE, 0xC5),
-            900 => Color.FromRgb(0xFF, 0x70, 0x43),
-            901 => Color.FromRgb(0x4F, 0xC3, 0xF7),
-            _ => Color.FromRgb(0x90, 0xA4, 0xAE)
+            100 => new WeatherIconPalette("#FFD66B", "#FFF2B6", "#FFB84D", 0.20),
+            >= 101 and <= 103 => new WeatherIconPalette("#D7E6EC", "#F3FAFD", "#AFC7D1", 0.24),
+            104 => new WeatherIconPalette("#C7D8E1", "#EAF4F8", "#9FB5C0", 0.24),
+            >= 150 and <= 153 => new WeatherIconPalette("#A8B4FF", "#DDE4FF", "#6D79C8", 0.22),
+            >= 300 and <= 399 => new WeatherIconPalette("#7BC8F6", "#D7F3FF", "#3FA6D9", 0.22),
+            >= 400 and <= 499 => new WeatherIconPalette("#DFF8FF", "#FFFFFF", "#9DD7E7", 0.22),
+            >= 500 and <= 515 => new WeatherIconPalette("#C9D1D4", "#F0F5F6", "#98A7AC", 0.24),
+            >= 600 and <= 699 => new WeatherIconPalette("#C9D1D4", "#F0F5F6", "#98A7AC", 0.24),
+            900 => new WeatherIconPalette("#FFB36F", "#FFE2BF", "#F07B47", 0.22),
+            901 => new WeatherIconPalette("#77D5FF", "#D9F5FF", "#32A7D6", 0.22),
+            _ => new WeatherIconPalette("#D4E4EB", "#EDF8FC", "#A9C1CC", 0.26)
         };
+    }
 
-        var brush = new SolidColorBrush(color);
+    private static SolidColorBrush CreateBrush(string color)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
         brush.Freeze();
         return brush;
     }
@@ -286,6 +274,8 @@ public static partial class WeatherIconResolver
     [GeneratedRegex(@"\.qi-(\d+)::before\s*\{\s*content:\s*""\\([0-9a-fA-F]+)""")]
     private static partial Regex QiGlyphRegex();
 }
+
+internal sealed record WeatherIconPalette(string Fill, string Stroke, string Accent, double StrokeThickness);
 
 public sealed class WeatherIconDisplay
 {

@@ -130,6 +130,8 @@ public class WeatherServiceTests : IDisposable
         public string GetValue(string key, string defaultValue) => GetSetting(key) ?? defaultValue;
 
         public void SetValue(string key, string value) => SetSetting(key, value);
+
+        public Task FlushPendingSavesAsync() => Task.CompletedTask;
     }
 
     private sealed class NoOpNotificationService : INotificationService
