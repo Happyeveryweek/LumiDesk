@@ -1,0 +1,2818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LumiDesk 2.0 · 动态氛围桌面空间设计原型</title>
+<style>
+  :root {
+    --font-sans: "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+    --font-display: "Segoe UI Variable Display", "SF Pro Display", "Inter", system-ui, sans-serif;
+
+    --panel-opacity: 0.78;
+    --canvas-rgb: 14, 19, 30;
+    --stage-grad: linear-gradient(165deg, rgba(24, 42, 68, 0.92) 0%, rgba(13, 21, 38, 0.95) 100%);
+    --card-bg: rgba(255, 255, 255, 0.055);
+    --card-hover: rgba(255, 255, 255, 0.095);
+    --border-soft: rgba(255, 255, 255, 0.11);
+    --border-top: rgba(255, 255, 255, 0.24);
+    --shadow-main: 0 32px 84px rgba(0, 0, 0, 0.56), 0 8px 24px rgba(0, 0, 0, 0.30);
+
+    --text-primary: rgba(248, 250, 252, 0.96);
+    --text-secondary: rgba(203, 213, 225, 0.80);
+    --text-muted: rgba(148, 163, 184, 0.60);
+    --stage-text: rgba(255, 255, 255, 0.97);
+    --stage-sub: rgba(235, 244, 255, 0.84);
+
+    --accent: #7dd3fc;
+    --accent-soft: rgba(125, 211, 252, 0.16);
+    --accent-ink: #081220;
+
+    --prio-high: #fb7185;
+    --prio-mid: #fbbf24;
+    --prio-low: #38bdf8;
+    --divider: rgba(255, 255, 255, 0.075);
+    --input-bg: rgba(0, 0, 0, 0.25);
+    --pill-bg: rgba(15, 22, 36, 0.80);
+    --pill-text: #f8fafc;
+  }
+
+  /* ====== Dimension 1: Appearance Theme (Strictly Dark vs Light across ALL weathers) ====== */
+  [data-appearance="dark"] {
+    --canvas-rgb: 15, 20, 30;
+    --card-bg: rgba(255, 255, 255, 0.052);
+    --card-hover: rgba(255, 255, 255, 0.095);
+    --border-soft: rgba(255, 255, 255, 0.105);
+    --border-top: rgba(255, 255, 255, 0.23);
+    --shadow-main: 0 32px 84px rgba(0, 0, 0, 0.58), 0 8px 24px rgba(0, 0, 0, 0.32);
+    --text-primary: rgba(248, 250, 252, 0.96);
+    --text-secondary: rgba(203, 213, 225, 0.80);
+    --text-muted: rgba(148, 163, 184, 0.58);
+    --accent-ink: #081220;
+    --divider: rgba(255, 255, 255, 0.075);
+    --input-bg: rgba(0, 0, 0, 0.26);
+    --pill-bg: rgba(15, 22, 36, 0.80);
+    --pill-text: #f8fafc;
+  }
+
+  [data-appearance="light"] {
+    --canvas-rgb: 244, 247, 252;
+    --card-bg: rgba(255, 255, 255, 0.68);
+    --card-hover: rgba(255, 255, 255, 0.92);
+    --border-soft: rgba(15, 23, 42, 0.085);
+    --border-top: rgba(255, 255, 255, 0.96);
+    --shadow-main: 0 28px 72px rgba(15, 23, 42, 0.18), 0 6px 18px rgba(15, 23, 42, 0.07);
+    --text-primary: rgba(15, 23, 42, 0.92);
+    --text-secondary: rgba(51, 65, 85, 0.82);
+    --text-muted: rgba(100, 116, 139, 0.72);
+    --accent-ink: #ffffff;
+    --divider: rgba(15, 23, 42, 0.08);
+    --input-bg: rgba(15, 23, 42, 0.05);
+    --pill-bg: rgba(246, 249, 254, 0.86);
+    --pill-text: #0f172a;
+  }
+
+  /* ====== Dimension 2: Weather Micro-Landscape & Accent (Never breaks Dark/Light) ====== */
+  /* 1. Rain */
+  [data-weather="rain"] {
+    --stage-grad: linear-gradient(165deg, #172b47 0%, #0e192d 58%, #14253d 100%);
+    --accent: #7dd3fc;
+    --accent-soft: rgba(125, 211, 252, 0.16);
+  }
+  [data-appearance="dark"][data-weather="rain"] { --canvas-rgb: 14, 20, 32; }
+  [data-appearance="light"][data-weather="rain"] { --canvas-rgb: 239, 245, 252; --accent: #0284c7; --accent-soft: rgba(2, 132, 199, 0.13); }
+
+  /* 2. Snow */
+  [data-weather="snow"] {
+    --stage-grad: linear-gradient(165deg, #273c59 0%, #152136 60%, #1f334f 100%);
+    --accent: #bae6fd;
+    --accent-soft: rgba(186, 230, 253, 0.17);
+  }
+  [data-appearance="dark"][data-weather="snow"] { --canvas-rgb: 17, 23, 35; }
+  [data-appearance="light"][data-weather="snow"] { --canvas-rgb: 243, 247, 253; --accent: #0369a1; --accent-soft: rgba(3, 105, 161, 0.12); }
+
+  /* 3. Sunny (澄澈蔚蓝晴空 + 柔和暖阳，绝不发灰脏) */
+  [data-weather="sunny"] {
+    --stage-grad: linear-gradient(162deg, #104986 0%, #1c6ec0 46%, #3c98dc 82%, #7bbce8 100%);
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.16);
+  }
+  [data-appearance="dark"][data-weather="sunny"] { --canvas-rgb: 15, 21, 32; }
+  [data-appearance="light"][data-weather="sunny"] {
+    --canvas-rgb: 245, 248, 253;
+    --stage-grad: linear-gradient(160deg, #1a6cc4 0%, #3996e3 50%, #6cbcf0 86%, #f0c996 100%);
+    --accent: #0284c7;
+    --accent-soft: rgba(2, 132, 199, 0.13);
+  }
+
+  /* 4. Mist */
+  [data-weather="mist"] {
+    --stage-grad: linear-gradient(165deg, #263d40 0%, #152326 64%, #1e3334 100%);
+    --accent: #6ee7b7;
+    --accent-soft: rgba(110, 231, 183, 0.15);
+  }
+  [data-appearance="dark"][data-weather="mist"] { --canvas-rgb: 16, 24, 27; }
+  [data-appearance="light"][data-weather="mist"] { --canvas-rgb: 240, 246, 245; --accent: #059669; --accent-soft: rgba(5, 150, 105, 0.12); }
+
+  /* 5. Storm */
+  [data-weather="storm"] {
+    --stage-grad: linear-gradient(165deg, #20233c 0%, #0e101e 64%, #191a32 100%);
+    --accent: #a5b4fc;
+    --accent-soft: rgba(165, 180, 252, 0.17);
+  }
+  [data-appearance="dark"][data-weather="storm"] { --canvas-rgb: 13, 15, 24; }
+  [data-appearance="light"][data-weather="storm"] { --canvas-rgb: 238, 240, 248; --accent: #4f46e5; --accent-soft: rgba(79, 70, 229, 0.12); }
+
+  /* 6. Starry */
+  [data-weather="starry"] {
+    --stage-grad: linear-gradient(165deg, #16183b 0%, #0a0d1f 64%, #1b1738 100%);
+    --accent: #c4b5fd;
+    --accent-soft: rgba(196, 181, 253, 0.17);
+  }
+  [data-appearance="dark"][data-weather="starry"] { --canvas-rgb: 11, 14, 26; }
+  [data-appearance="light"][data-weather="starry"] { --canvas-rgb: 242, 241, 251; --accent: #6d28d9; --accent-soft: rgba(109, 40, 217, 0.12); }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+  body {
+    font-family: var(--font-sans);
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #0b1120;
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ====== Desktop Stage & Test Wallpapers ====== */
+  .desktop {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    transition: background 0.6s ease;
+  }
+
+  .desktop[data-wp="forest"] {
+    background:
+      radial-gradient(circle at 20% 25%, rgba(74, 124, 89, 0.65), transparent 44%),
+      radial-gradient(circle at 80% 18%, rgba(144, 168, 128, 0.45), transparent 36%),
+      radial-gradient(circle at 70% 78%, rgba(24, 52, 42, 0.90), transparent 55%),
+      repeating-linear-gradient(130deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 15px),
+      linear-gradient(155deg, #182b21 0%, #263c2e 38%, #13221c 74%, #0b1411 100%);
+  }
+
+  .desktop[data-wp="aurora"] {
+    background:
+      radial-gradient(ellipse at 18% 22%, rgba(56, 189, 248, 0.36), transparent 50%),
+      radial-gradient(ellipse at 82% 28%, rgba(168, 85, 247, 0.38), transparent 48%),
+      radial-gradient(ellipse at 52% 86%, rgba(16, 185, 129, 0.25), transparent 52%),
+      linear-gradient(160deg, #070b16 0%, #111827 55%, #090f1d 100%);
+  }
+
+  .desktop[data-wp="warm"] {
+    background:
+      radial-gradient(circle at 76% 24%, rgba(251, 146, 60, 0.42), transparent 45%),
+      radial-gradient(circle at 22% 76%, rgba(180, 83, 9, 0.36), transparent 50%),
+      linear-gradient(145deg, #251916 0%, #3a251d 48%, #19110f 100%);
+  }
+
+  .desktop[data-wp="light"] {
+    background:
+      radial-gradient(circle at 18% 24%, rgba(186, 230, 253, 0.90), transparent 48%),
+      radial-gradient(circle at 82% 72%, rgba(254, 215, 170, 0.80), transparent 52%),
+      linear-gradient(135deg, #dfe7f1 0%, #f1f5f9 50%, #e0e7ff 100%);
+  }
+
+  /* ====== Prototype Control Dock ====== */
+  .proto-dock {
+    position: fixed;
+    left: 14px;
+    bottom: 54px;
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 12px;
+    border-radius: 15px;
+    background: rgba(12, 17, 29, 0.86);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+    color: #e2e8f0;
+    font-size: 11.5px;
+    max-width: calc(100vw - 28px);
+  }
+
+  .proto-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .proto-label { color: rgba(148, 163, 184, 0.88); font-size: 10.5px; min-width: 48px; }
+
+  .proto-btn {
+    border: none;
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(226, 232, 240, 0.82);
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    font-family: inherit;
+  }
+  .proto-btn:hover { background: rgba(255, 255, 255, 0.13); color: #fff; }
+  .proto-btn.active {
+    background: rgba(56, 189, 248, 0.22);
+    color: #7dd3fc;
+    box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.38);
+  }
+
+  .engine-pill {
+    margin-left: auto;
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgba(52, 211, 153, 0.15);
+    color: #6ee7b7;
+  }
+  .engine-pill.sleep { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+  /* ====== Simulated Work Window ====== */
+  .work-window {
+    position: absolute;
+    top: 56px;
+    left: 36px;
+    width: min(500px, 42vw);
+    height: min(320px, 44vh);
+    border-radius: 14px;
+    background: rgba(22, 25, 34, 0.90);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 20;
+    transition: width 0.25s ease, height 0.25s ease, left 0.25s ease, top 0.25s ease;
+  }
+  .work-window.dragging { transition: none; }
+  .work-window.expanded { left: 16px !important; top: 54px !important; width: calc(100vw - 32px); height: calc(100vh - 112px); }
+
+  .work-titlebar {
+    height: 36px; padding: 0 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    cursor: grab;
+  }
+  .work-title { font-size: 11.5px; color: rgba(226, 232, 240, 0.78); display: flex; align-items: center; gap: 7px; }
+  .win-btn {
+    background: rgba(255, 255, 255, 0.08); border: none; color: rgba(226, 232, 240, 0.88);
+    font-size: 11px; padding: 3px 9px; border-radius: 6px; cursor: pointer; font-family: inherit;
+  }
+  .win-btn:hover { background: rgba(255, 255, 255, 0.16); }
+  .work-body { flex: 1; padding: 16px 20px; color: rgba(203, 213, 225, 0.74); font-size: 12px; line-height: 1.75; overflow: auto; }
+
+  /* ====== Mode 2: Dynamic Ambient Pill ====== */
+  .ambient-pill {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-70px);
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 999px;
+    z-index: 420;
+    background: var(--pill-bg);
+    backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid var(--border-soft);
+    border-top-color: var(--border-top);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.30);
+    color: var(--pill-text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .ambient-pill.visible { transform: translateX(-50%) translateY(0); opacity: 1; pointer-events: auto; }
+  .ambient-pill:hover { transform: translateX(-50%) translateY(1px) scale(1.03); border-color: var(--accent); }
+  .pill-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.72; }
+  .pill-content { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .pill-sep { width: 3px; height: 3px; border-radius: 50%; background: var(--text-muted); }
+  .pill-badge { padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 500; }
+
+  .lumi-backdrop { position: fixed; inset: 0; z-index: 290; display: none; }
+  .lumi-backdrop.active { display: block; }
+
+  /* ====== Main Horizontal Bento Atmosphere Canvas ====== */
+  .lumi-canvas {
+    position: fixed;
+    left: 50%;
+    top: 45.5%;
+    transform: translate(-50%, -50%) scale(1);
+    width: min(900px, 95vw);
+    height: 548px;
+    z-index: 300;
+    border-radius: 26px;
+    background: rgba(var(--canvas-rgb), var(--panel-opacity));
+    backdrop-filter: blur(42px) saturate(165%);
+    -webkit-backdrop-filter: blur(42px) saturate(165%);
+    border: 1px solid var(--border-soft);
+    border-top-color: var(--border-top);
+    box-shadow: var(--shadow-main);
+    display: grid;
+    grid-template-columns: 306px 1fr;
+    gap: 14px;
+    padding: 14px;
+    overflow: hidden;
+    transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.26s ease, background 0.4s ease, border-color 0.35s ease;
+  }
+  .lumi-canvas.hidden { transform: translate(-50%, -56%) scale(0.92); opacity: 0; pointer-events: none; }
+  .lumi-canvas.ambient-layer { z-index: 10; top: 47%; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.30); }
+
+  .ambient-bleed-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; opacity: 0.42; }
+  .glass-noise {
+    position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0.028;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ====== LEFT: Weather Micro-Landscape Stage ====== */
+  .weather-stage {
+    position: relative;
+    z-index: 2;
+    border-radius: 20px;
+    background: var(--stage-grad);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-top-color: rgba(255, 255, 255, 0.34);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 18px 18px 16px;
+    color: var(--stage-text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 12px 30px rgba(0, 0, 0, 0.22);
+    transition: background 0.55s ease;
+  }
+
+  .stage-photo {
+    position: absolute;
+    inset: -6%;
+    width: 112%;
+    height: 112%;
+    object-fit: cover;
+    object-position: center;
+    z-index: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: stageDrift 28s ease-in-out infinite alternate;
+  }
+  .stage-photo.active { opacity: 0.94; }
+  .weather-stage.no-photo .stage-photo { opacity: 0 !important; }
+  .weather-stage.paused .stage-photo { animation-play-state: paused; }
+  @keyframes stageDrift {
+    0% { transform: scale(1.0) translate3d(0, 0, 0); }
+    100% { transform: scale(1.07) translate3d(-1.5%, -1.5%, 0); }
+  }
+
+  #stageCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+  .stage-vignette {
+    position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: linear-gradient(180deg, rgba(8,14,26,0.22) 0%, rgba(8,14,26,0.04) 36%, rgba(8,14,26,0.44) 72%, rgba(8,14,26,0.72) 100%);
+  }
+  .stage-top, .stage-bottom { position: relative; z-index: 3; }
+  .stage-top { display: flex; align-items: center; justify-content: space-between; }
+
+  .city-pill {
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    background: rgba(15, 23, 42, 0.24);
+    backdrop-filter: blur(12px);
+    color: #fff;
+    font-size: 12px; font-weight: 500;
+    padding: 5px 11px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: inherit; transition: background 0.2s ease;
+  }
+  .city-pill:hover { background: rgba(15, 23, 42, 0.38); }
+
+  .weather-chip {
+    font-size: 11.5px; color: #fff;
+    padding: 4px 10px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(10px);
+    cursor: pointer; transition: background 0.2s ease;
+  }
+  .weather-chip:hover { background: rgba(15, 23, 42, 0.36); }
+
+  .stage-bottom { display: flex; flex-direction: column; gap: 11px; }
+  .hero-clock-row { display: flex; align-items: flex-end; justify-content: space-between; }
+  .stage-clock {
+    font-family: var(--font-display); font-size: 56px; font-weight: 200; line-height: 0.95;
+    letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.20);
+  }
+  .stage-colon { animation: colonSoft 2.2s ease-in-out infinite; }
+  @keyframes colonSoft { 0%, 100% { opacity: 0.92; } 50% { opacity: 0.28; } }
+
+  .stage-temp-wrap { text-align: right; }
+  .stage-temp { font-family: var(--font-display); font-size: 36px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 12px rgba(0,0,0,0.18); }
+  .stage-range { font-size: 11px; color: var(--stage-sub); margin-top: 3px; }
+  .stage-date { font-size: 12.5px; color: var(--stage-sub); }
+  .stage-poetry {
+    font-size: 12px; color: rgba(255, 255, 255, 0.94);
+    padding: 9px 12px; border-radius: 12px;
+    background: rgba(10, 16, 28, 0.28);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    line-height: 1.55;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+  .stage-poetry:hover { background: rgba(10, 16, 28, 0.40); border-color: rgba(255, 255, 255, 0.28); }
+  .stage-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .metric-box { background: rgba(15, 23, 42, 0.22); border: 1px solid rgba(255,255,255,0.10); border-radius: 11px; padding: 7px 8px; text-align: center; }
+  .metric-label { font-size: 10px; color: rgba(255, 255, 255, 0.72); }
+  .metric-val { font-size: 12.5px; font-weight: 500; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  /* ====== RIGHT: Enhanced Action Bento Workspace ====== */
+  .bento-right {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    min-width: 0;
+    height: 100%;
+  }
+
+  .bento-top-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 24px; flex-shrink: 0; padding: 0 2px;
+  }
+  .workspace-tag { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--text-muted); }
+  .local-pulse { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); }
+  .micro-tools { display: flex; align-items: center; gap: 4px; }
+
+  .icon-btn {
+    width: 26px; height: 26px; border-radius: 8px; border: none;
+    background: transparent; color: var(--text-secondary);
+    display: grid; place-items: center; cursor: pointer; transition: all 0.16s ease;
+  }
+  .icon-btn:hover { background: var(--card-hover); color: var(--text-primary); }
+  .icon-btn.active { background: var(--accent-soft); color: var(--accent); }
+
+  /* Upper Row: Calendar (54%) + Quick Launch (46%) - generous 248px height, zero clipping! */
+  .bento-upper {
+    display: grid;
+    grid-template-columns: 1.14fr 1fr;
+    gap: 12px;
+    height: 252px;
+    flex-shrink: 0;
+  }
+
+  .bento-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 18px;
+    padding: 11px 12px 10px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 7px; flex-shrink: 0; gap: 6px;
+  }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+  .card-action-group { display: flex; align-items: center; gap: 2px; }
+
+  .mini-btn {
+    border: none; background: transparent; color: var(--text-muted);
+    font-size: 11px; padding: 2px 7px; border-radius: 7px; cursor: pointer;
+    font-family: inherit; transition: all 0.15s ease;
+  }
+  .mini-btn:hover { background: var(--card-hover); color: var(--text-primary); }
+  .mini-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+
+  /* ====== Upgraded Calendar Card (Today/Selected Card) + Full Calendar Sheet ====== */
+  .day-card {
+    cursor: pointer;
+    position: relative;
+    justify-content: space-between;
+  }
+  .day-card:hover {
+    border-color: var(--accent);
+    background: var(--card-hover);
+  }
+  .day-card-hero {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 2px;
+    flex: 1;
+  }
+  .day-big-wrap {
+    width: 82px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 6px;
+    border-radius: 15px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .day-big-num {
+    font-family: var(--font-display);
+    font-size: 46px;
+    font-weight: 300;
+    line-height: 0.96;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+  .day-big-week {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+  .day-detail-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .day-lunar-main {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .day-ganzhi {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+  .day-badges {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 1px;
+  }
+  .badge-rest {
+    font-size: 10px; padding: 1px 6px; border-radius: 99px; font-weight: 600;
+    background: rgba(52, 211, 153, 0.18); color: #34d399;
+  }
+  .badge-work {
+    font-size: 10px; padding: 1px 6px; border-radius: 99px; font-weight: 600;
+    background: rgba(251, 113, 133, 0.18); color: #fb7185;
+  }
+  .badge-fest {
+    font-size: 10px; padding: 1px 7px; border-radius: 99px; font-weight: 500;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .badge-count {
+    font-size: 10px; padding: 1px 7px; border-radius: 99px;
+    background: rgba(251, 191, 36, 0.14); color: #fbbf24;
+  }
+  .day-almanac {
+    margin-top: 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+  .almanac-yi { color: #34d399; font-weight: 600; margin-right: 4px; }
+  .almanac-ji { color: #fb7185; font-weight: 600; margin-right: 4px; }
+
+  .day-card-foot {
+    padding-top: 7px;
+    border-top: 1px solid var(--divider);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Full Calendar Sheet inside Right Bento */
+  .cal-sheet-nav {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  }
+  .cal-jump-bar {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  }
+  .cal-full-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    text-align: center;
+  }
+  .cal-w { font-size: 10.5px; color: var(--text-muted); padding-bottom: 3px; }
+  .cal-w.wknd { color: var(--accent); opacity: 0.85; }
+
+  .cal-d {
+    position: relative;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.14s ease;
+  }
+  .cal-d:hover { background: var(--card-hover); border-color: var(--border-soft); }
+  .cal-d.other { opacity: 0.22; pointer-events: none; }
+  .cal-d.is-rest { background: rgba(52, 211, 153, 0.08); }
+  .cal-d.is-work { background: rgba(251, 113, 133, 0.08); }
+  .cal-d.today { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+  .cal-d.today .cal-dn { color: var(--accent); font-weight: 600; }
+  .cal-d.selected { background: var(--accent); border-color: var(--accent); }
+  .cal-d.selected .cal-dn, .cal-d.selected .cal-dl { color: var(--accent-ink) !important; }
+
+  .cal-dn { font-size: 13.5px; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+  .cal-dl { font-size: 9.5px; line-height: 1.05; color: var(--text-muted); max-width: 92%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-dl.fest { color: var(--accent); font-weight: 500; }
+
+  .cal-tag-corner {
+    position: absolute; top: 2px; right: 3px;
+    font-size: 8.5px; font-weight: 700; line-height: 1.1;
+    padding: 0 3px; border-radius: 4px;
+  }
+  .cal-tag-corner.rest { color: #34d399; background: rgba(52, 211, 153, 0.16); }
+  .cal-tag-corner.work { color: #fb7185; background: rgba(251, 113, 133, 0.16); }
+  .cal-d.selected .cal-tag-corner { background: rgba(0, 0, 0, 0.22); color: var(--accent-ink); }
+
+  .cal-dot {
+    position: absolute; top: 4px; left: 5px;
+    width: 4.5px; height: 4.5px; border-radius: 50%;
+    background: var(--prio-mid);
+  }
+  .cal-d.selected .cal-dot { background: var(--accent-ink); }
+
+  .cal-detail-panel {
+    margin-top: auto;
+    background: var(--card-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .cal-detail-info {
+    display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  }
+  .cal-detail-title { font-size: 12.8px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .cal-detail-sub { font-size: 11px; color: var(--text-secondary); }
+  .cal-detail-acts { display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* ====== Upgraded Quick Launch (Category Tabs + Drag-to-Reorder + Right-click/Edit) ====== */
+  .sc-cats {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 7px;
+    flex-shrink: 0;
+  }
+  .sc-cat {
+    border: none;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-muted);
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.14s ease;
+  }
+  .sc-cat:hover { color: var(--text-primary); }
+  .sc-cat.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+
+  .sc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    overflow-y: auto;
+    flex: 1;
+    align-content: start;
+    padding-right: 1px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.12) transparent;
+  }
+
+  .sc-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 4px 6px;
+    border-radius: 12px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sc-tile:hover { background: var(--card-hover); transform: translateY(-2px); }
+  .sc-tile.drag-over { border-color: var(--accent); background: var(--accent-soft); }
+
+  .sc-ico {
+    width: 34px; height: 34px; border-radius: 10px;
+    display: grid; place-items: center; font-size: 16px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid var(--border-soft);
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.14);
+    position: relative;
+  }
+  .sc-tile:hover .sc-ico { box-shadow: 0 6px 18px var(--glow, rgba(125, 211, 252, 0.35)); }
+
+  .sc-type-badge {
+    position: absolute;
+    bottom: -3px; right: -4px;
+    font-size: 8px;
+    padding: 0 3px;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.84);
+    color: rgba(226, 232, 240, 0.9);
+    border: 1px solid rgba(255,255,255,0.14);
+    line-height: 1.3;
+  }
+
+  .sc-name {
+    font-size: 10.8px; color: var(--text-secondary);
+    width: 100%; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sc-tile:hover .sc-name { color: var(--text-primary); }
+
+  .sc-del {
+    position: absolute; top: 2px; right: 3px;
+    width: 16px; height: 16px; border-radius: 50%; border: none;
+    background: rgba(251, 113, 133, 0.92); color: #fff;
+    font-size: 10px; cursor: pointer; display: grid; place-items: center;
+  }
+
+  .sc-hint {
+    margin-top: 4px;
+    padding-top: 5px;
+    border-top: 1px solid var(--divider);
+    font-size: 10px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  /* ====== Upgraded Focus Todo Stream (Progress + Filter Views + Search + #Tags + Pin + Notes) ====== */
+  .todo-bento { flex: 1; min-height: 0; }
+
+  .todo-progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .progress-track {
+    width: 48px; height: 4px; border-radius: 99px;
+    background: var(--divider); overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 99px;
+    background: var(--accent);
+    transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .todo-search-inline {
+    width: 0;
+    opacity: 0;
+    border: none;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 11px;
+    border-radius: 7px;
+    outline: none;
+    transition: all 0.22s ease;
+    font-family: inherit;
+  }
+  .todo-search-inline.open {
+    width: 116px;
+    opacity: 1;
+    padding: 2px 8px;
+    border: 1px solid var(--border-soft);
+  }
+
+  .todo-bar {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 11px;
+    padding: 6px 9px;
+    margin-bottom: 7px;
+    flex-shrink: 0;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .todo-bar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+
+  .prio-dot-btn {
+    width: 10px; height: 10px; border-radius: 50%; border: none;
+    cursor: pointer; flex-shrink: 0; transition: transform 0.15s ease;
+  }
+  .prio-dot-btn:hover { transform: scale(1.25); }
+
+  .todo-input {
+    flex: 1; border: none; background: transparent;
+    color: var(--text-primary); font-size: 12.2px; outline: none;
+    font-family: inherit; min-width: 0;
+  }
+  .todo-input::placeholder { color: var(--text-muted); }
+
+  .preset-pills { display: flex; gap: 3px; flex-shrink: 0; align-items: center; }
+  .preset-pill {
+    border: none; background: rgba(255, 255, 255, 0.06); color: var(--text-muted);
+    font-size: 10px; padding: 2px 7px; border-radius: 99px; cursor: pointer;
+    font-family: inherit; transition: all 0.14s ease;
+  }
+  .preset-pill.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+
+  .todo-scroll {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+    padding-right: 2px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.14) transparent;
+  }
+
+  .todo-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 10px;
+    transition: background 0.15s ease;
+  }
+  .todo-row:hover { background: var(--card-hover); }
+  .todo-row.pinned { background: rgba(251, 191, 36, 0.06); }
+
+  .todo-chk {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 1.5px solid var(--chk-c, var(--text-muted));
+    background: transparent; display: grid; place-items: center;
+    cursor: pointer; flex-shrink: 0; transition: all 0.18s ease;
+  }
+  .todo-row.done .todo-chk { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+  .todo-main {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; cursor: pointer;
+  }
+  .todo-txt {
+    font-size: 12.5px; color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .todo-row.done .todo-txt { color: var(--text-muted); text-decoration: line-through; }
+
+  .todo-tag {
+    font-size: 9.8px;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .todo-note-dot {
+    font-size: 10px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .todo-meta { font-size: 10.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .todo-meta.today { color: #fbbf24; }
+
+  .todo-row-actions {
+    display: flex; align-items: center; gap: 2px;
+    opacity: 0; transition: opacity 0.14s ease;
+  }
+  .todo-row:hover .todo-row-actions, .todo-row.pinned .todo-row-actions { opacity: 1; }
+
+  .row-act-btn {
+    border: none; background: transparent; color: var(--text-muted);
+    cursor: pointer; font-size: 12px; width: 20px; height: 20px;
+    border-radius: 6px; display: grid; place-items: center;
+  }
+  .row-act-btn:hover { background: var(--card-hover); color: var(--text-primary); }
+  .row-act-btn.starred { color: #fbbf24; }
+  .row-act-btn.del:hover { color: #fb7185; }
+
+  /* ====== Slide-Over Sheets ====== */
+  .sheet {
+    position: absolute; inset: 0; z-index: 30; border-radius: 20px;
+    background: rgba(var(--canvas-rgb), 0.95);
+    backdrop-filter: blur(28px);
+    border: 1px solid var(--border-top);
+    padding: 16px 18px;
+    display: flex; flex-direction: column; gap: 10px;
+    transform: translateX(106%); opacity: 0; pointer-events: none;
+    transition: transform 0.30s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+    overflow-y: auto;
+  }
+  .sheet.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid var(--divider); }
+  .sheet-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+
+  .set-box { background: var(--card-bg); border: 1px solid var(--border-soft); border-radius: 13px; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--text-secondary); }
+  .set-row small { display: block; font-size: 10.5px; color: var(--text-muted); margin-top: 1px; }
+
+  .switch {
+    position: relative; width: 34px; height: 19px; border-radius: 99px;
+    background: rgba(255, 255, 255, 0.14); border: 1px solid var(--border-soft);
+    cursor: pointer; flex-shrink: 0; transition: background 0.2s ease;
+  }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: transform 0.2s ease; }
+  .switch.on { background: var(--accent); border-color: var(--accent); }
+  .switch.on::after { transform: translateX(15px); background: var(--accent-ink); }
+
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field input, .field select, .field textarea {
+    background: var(--input-bg); border: 1px solid var(--border-soft);
+    border-radius: 9px; padding: 7px 10px; color: var(--text-primary);
+    font-size: 12px; outline: none; font-family: inherit; resize: none;
+  }
+  .field option { background: #0f172a; color: #f8fafc; }
+
+  .quick-presets-bar { display: flex; gap: 5px; flex-wrap: wrap; }
+  .seg-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 3px; border-radius: 11px;
+    background: var(--input-bg); border: 1px solid var(--border-soft);
+  }
+  .seg-tab {
+    border: none; background: transparent; color: var(--text-muted);
+    font-size: 12px; padding: 6px 8px; border-radius: 8px;
+    cursor: pointer; font-family: inherit; transition: all 0.16s ease;
+  }
+  .seg-tab:hover { color: var(--text-primary); }
+  .seg-tab.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .picker-zone {
+    border: 1.5px dashed var(--border-soft);
+    border-radius: 14px;
+    background: var(--card-bg);
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .picker-zone:hover, .picker-zone.dragover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .picker-zone-ico { font-size: 26px; line-height: 1; }
+  .picker-zone-title { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+  .picker-zone-sub { font-size: 11px; color: var(--text-muted); }
+
+  .picked-card {
+    display: flex; align-items: center; gap: 11px;
+    padding: 10px 12px; border-radius: 13px;
+    background: var(--card-bg); border: 1px solid var(--accent);
+  }
+  .picked-ico {
+    width: 40px; height: 40px; border-radius: 11px;
+    background: var(--accent-soft); display: grid; place-items: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .picked-info { flex: 1; min-width: 0; }
+  .picked-name { font-size: 12.5px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .picked-path { font-size: 10.8px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+
+  .city-list {
+    display: flex; flex-direction: column; gap: 4px;
+    flex: 1; overflow-y: auto; padding-right: 2px;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.14) transparent;
+  }
+  .city-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; border-radius: 10px;
+    background: var(--card-bg); border: 1px solid transparent;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .city-row:hover { background: var(--card-hover); border-color: var(--border-soft); }
+  .city-row.active { border-color: var(--accent); background: var(--accent-soft); }
+  .city-row-main { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+  .city-row-sub { font-size: 10.8px; color: var(--text-muted); margin-top: 1px; }
+  .city-mode-tag {
+    font-size: 10px; padding: 2px 7px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+
+  .sheet-foot { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+  .btn-p { border: none; background: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 6px 14px; border-radius: 9px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .btn-g { border: 1px solid var(--border-soft); background: transparent; color: var(--text-secondary); padding: 6px 13px; border-radius: 9px; font-size: 12px; cursor: pointer; font-family: inherit; }
+
+  /* ====== Simulated Taskbar ====== */
+  .taskbar {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 44px; z-index: 500;
+    background: rgba(14, 18, 28, 0.80); backdrop-filter: blur(24px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; color: rgba(241, 245, 249, 0.88); font-size: 12px;
+  }
+  .tb-mid { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  .tb-ico { width: 30px; height: 30px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); display: grid; place-items: center; font-size: 14px; }
+  .tb-right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+  .tray-btn {
+    display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px;
+    background: rgba(125, 211, 252, 0.14); border: 1px solid rgba(125, 211, 252, 0.28);
+    color: #7dd3fc; font-size: 11.5px; cursor: pointer; font-family: inherit;
+  }
+
+  .toast {
+    position: fixed; top: 60px; left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    background: rgba(12, 18, 32, 0.92); color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.15); backdrop-filter: blur(16px);
+    padding: 7px 15px; border-radius: 999px; font-size: 12px;
+    opacity: 0; pointer-events: none; z-index: 1000;
+    transition: all 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="desktop" id="desktop" data-wp="aurora" data-appearance="dark" data-weather="sunny">
+
+  <!-- Simulated Work Window -->
+  <div class="work-window" id="workWindow">
+    <div class="work-titlebar" id="workTitlebar">
+      <div class="work-title">
+        <span style="width:8px;height:8px;border-radius:50%;background:#38bdf8;display:inline-block;"></span>
+        模拟日常工作窗口（可拖拽 / 最大化验证零打扰）
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="win-btn" id="toggleMaxBtn">最大化测试</button>
+        <button class="win-btn" id="quickSummonBtn">热键呼出 (Alt+K)</button>
+      </div>
+    </div>
+    <div class="work-body">
+      <strong style="color:#f8fafc;">本次升级亮点：</strong><br/>
+      1. <strong>重绘清澈晴昼微景观</strong>：深色主题下保持暗调玻璃面板 + 澄澈晴空窗景 + 柔和太阳日晕、琉璃光学眩光与漂浮薄云。<br/>
+      2. <strong>月历升级</strong>：双行公历+农历/节气零裁切展示，选中日期底部展示当日详情并一键联动待办。<br/>
+      3. <strong>快捷启动升级</strong>：支持按「应用/目录/网页」分类、鼠标<strong>直接拖拽磁贴排序</strong>、整理删除与预设快捷添加。<br/>
+      4. <strong>待办流升级</strong>：新增今日进度条、<code>今日/全部/高优/已完成</code>视角、行内搜索、输入 <code>#标签</code> 自动解析、一键置顶星标与带备注/时间的编辑抽屉。
+    </div>
+  </div>
+
+  <!-- Mode 2: Dynamic Ambient Pill -->
+  <div class="ambient-pill" id="ambientPill" title="点击流体展开 LumiDesk 氛围空间">
+    <canvas class="pill-canvas" id="pillCanvas"></canvas>
+    <div class="pill-content">
+      <span id="pillWeatherIcon">☀️</span>
+      <span id="pillTemp">22°</span>
+      <span class="pill-sep"></span>
+      <span id="pillClock" style="font-weight:600;">10:22</span>
+      <span class="pill-sep"></span>
+      <span class="pill-badge" id="pillTodoCount">4 待办</span>
+    </div>
+  </div>
+
+  <div class="lumi-backdrop" id="lumiBackdrop"></div>
+
+  <!-- Main Horizontal Bento Atmosphere Canvas -->
+  <main class="lumi-canvas" id="lumiCanvas" aria-label="LumiDesk 2.0 氛围空间">
+    <canvas class="ambient-bleed-canvas" id="bleedCanvas"></canvas>
+    <div class="glass-noise"></div>
+
+    <!-- LEFT: Weather Micro-Landscape Stage (Auto-switching Scenery Photos + Live Weather Canvas) -->
+    <section class="weather-stage" id="weatherStage">
+      <img class="stage-photo" id="stagePhotoA" alt="" />
+      <img class="stage-photo" id="stagePhotoB" alt="" />
+      <canvas id="stageCanvas"></canvas>
+      <div class="stage-vignette"></div>
+
+      <div class="stage-top">
+        <button class="city-pill" id="cityBtn" title="点击切换演示城市">📍 <span id="cityName">濮阳</span> ▾</button>
+        <span class="weather-chip" id="weatherCycleChip" title="点击切换下一种动态天气">☀️ 晴昼 · 切换</span>
+      </div>
+
+      <div class="stage-bottom">
+        <div class="hero-clock-row">
+          <div class="stage-clock"><span id="clockH">10</span><span class="stage-colon">:</span><span id="clockM">22</span></div>
+          <div class="stage-temp-wrap">
+            <div class="stage-temp" id="stageTemp">22°</div>
+            <div class="stage-range" id="stageRange">14° ~ 24°</div>
+          </div>
+        </div>
+        <div class="stage-date">11月26日 星期四 · 丙午年十月十八</div>
+        <div class="stage-poetry" id="stagePoetry" title="点击轻换一句应景短句">晴空万里，微风不燥，阳光恰好落进心底。</div>
+        <div class="stage-metrics">
+          <div class="metric-box"><div class="metric-label">湿度</div><div class="metric-val" id="mHum">42%</div></div>
+          <div class="metric-box"><div class="metric-label">空气质量</div><div class="metric-val" id="mAqi">优 28</div></div>
+          <div class="metric-box"><div class="metric-label">体感温度</div><div class="metric-val" id="mFeel">23°</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Upgraded Action Bento Grid -->
+    <section class="bento-right">
+      <div class="bento-top-bar">
+        <div class="workspace-tag">
+          <span class="local-pulse"></span>
+          <span>LumiDesk · 本地 SQLite · Open-Meteo 免 Key</span>
+        </div>
+        <div class="micro-tools">
+          <button class="icon-btn" id="btnSwitchPill" title="收缩为灵动微胶囊">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8" width="18" height="8" rx="4"/></svg>
+          </button>
+          <button class="icon-btn" id="btnSwitchAmbient" title="沉降到桌面壁纸层">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+          </button>
+          <button class="icon-btn" id="btnOpenSettings" title="设置">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button class="icon-btn" id="btnHideCanvas" title="隐藏 (Esc)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Upper Twin Bento: Today Calendar Card (Click to open Full Calendar) + Categorized Quick Launch -->
+      <div class="bento-upper">
+        <div class="bento-card day-card" id="openCalCard" title="点击打开完整月历，查看阴历、节气、法定假期并选定日期">
+          <div class="card-head" style="margin-bottom:4px;">
+            <span class="card-title" id="dcMonthHeader">2026年 11月 · 第48周</span>
+            <div class="card-action-group">
+              <button class="mini-btn" id="dcBackToday" style="display:none;">回今天</button>
+              <span class="badge-count" id="dcCountdown">距元旦 36 天</span>
+            </div>
+          </div>
+
+          <div class="day-card-hero">
+            <div class="day-big-wrap">
+              <div class="day-big-num" id="dcDayNum">26</div>
+              <div class="day-big-week" id="dcWeekday">星期四</div>
+            </div>
+            <div class="day-detail-col">
+              <div class="day-lunar-main">
+                <span id="dcLunarDate">十月十八</span>
+                <span id="dcStatusBadge"></span>
+              </div>
+              <div class="day-ganzhi" id="dcGanzhi">丙午年（马年） · 阳历 11月26日</div>
+              <div class="day-badges" id="dcBadges"></div>
+              <div class="day-almanac">
+                <div><span class="almanac-yi">宜</span><span id="dcYi">写作 · 整理 · 复盘</span></div>
+                <div><span class="almanac-ji">忌</span><span id="dcJi">熬夜 · 临时改计划</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="day-card-foot">
+            <span id="dcTodoHint">当日 2 项待办</span>
+            <span style="color:var(--accent);">点击选日期 / 查假期 ›</span>
+          </div>
+        </div>
+
+        <div class="bento-card">
+          <div class="card-head">
+            <span class="card-title">快捷启动</span>
+            <div class="card-action-group">
+              <button class="mini-btn" id="scEditBtn">整理</button>
+              <button class="mini-btn" id="scAddBtn">+ 添加</button>
+            </div>
+          </div>
+          <div class="sc-cats" id="scCats">
+            <button class="sc-cat active" data-sccat="all">全部</button>
+            <button class="sc-cat" data-sccat="app">应用</button>
+            <button class="sc-cat" data-sccat="folder">目录</button>
+            <button class="sc-cat" data-sccat="url">网页</button>
+          </div>
+          <div class="sc-grid" id="scGrid"></div>
+          <div class="sc-hint">
+            <span>支持拖拽磁贴排序</span>
+            <span id="scCountTag">8 项</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lower Wide Bento: Upgraded Focus Todo Stream -->
+      <div class="bento-card todo-bento">
+        <div class="card-head">
+          <div class="card-title">
+            <span>待办流</span>
+            <span id="todoFilterDayTag" style="color:var(--accent);font-weight:500;"></span>
+            <span class="todo-progress-wrap" title="今日完成进度">
+              <span class="progress-track"><span class="progress-fill" id="progressFill" style="width:33%;"></span></span>
+              <span id="progressText">1/3</span>
+            </span>
+          </div>
+          <div class="card-action-group">
+            <input class="todo-search-inline" id="todoSearchInput" placeholder="搜索待办…" />
+            <button class="mini-btn" id="toggleSearchBtn" title="搜索过滤">🔍</button>
+            <button class="mini-btn active" data-tfilter="today">今日</button>
+            <button class="mini-btn" data-tfilter="all">全部</button>
+            <button class="mini-btn" data-tfilter="high">高优</button>
+            <button class="mini-btn" data-tfilter="done">已办</button>
+            <button class="mini-btn" id="clearDoneBtn" style="display:none;color:#fb7185;">清空</button>
+          </div>
+        </div>
+
+        <div class="todo-bar">
+          <button class="prio-dot-btn" id="prioBtn" title="点击切换优先级（高/中/低）" style="background:var(--prio-mid);"></button>
+          <input class="todo-input" id="todoInput" placeholder="输入待办按 Enter 秒建（支持 #标签，如：写复盘 #公众号）" />
+          <div class="preset-pills">
+            <button class="preset-pill active" data-preset="today">今天</button>
+            <button class="preset-pill" data-preset="tomorrow">明天</button>
+            <button class="preset-pill" data-preset="week">本周</button>
+          </div>
+        </div>
+
+        <div class="todo-scroll" id="todoList"></div>
+      </div>
+
+      <!-- Slide-over: Full Enhanced Calendar (Solar + Lunar + Solar Terms + Holidays + Day Picker) -->
+      <div class="sheet" id="calendarSheet">
+        <div class="sheet-head">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="sheet-title" id="calTitle">2026年 11月</span>
+            <div class="card-action-group">
+              <button class="mini-btn" id="calPrev" title="上月">‹ 上月</button>
+              <button class="mini-btn active" id="calToday">今天</button>
+              <button class="mini-btn" id="calNext" title="下月">下月 ›</button>
+            </div>
+          </div>
+          <button class="icon-btn" id="closeCalSheet">✕</button>
+        </div>
+
+        <div class="cal-sheet-nav">
+          <div class="cal-jump-bar">
+            <span style="font-size:11px;color:var(--text-muted);">直达假期：</span>
+            <button class="preset-pill" data-jump="2026-10-01">国庆</button>
+            <button class="preset-pill" data-jump="2026-11-26">今日</button>
+            <button class="preset-pill" data-jump="2027-01-01">元旦</button>
+            <button class="preset-pill" data-jump="2027-02-06">春节</button>
+            <button class="preset-pill" data-jump="2027-04-05">清明</button>
+            <button class="preset-pill" data-jump="2027-05-01">五一</button>
+          </div>
+          <div style="display:flex;gap:8px;font-size:10.5px;color:var(--text-muted);">
+            <span><span style="color:#34d399;font-weight:700;">休</span> 法定休假</span>
+            <span><span style="color:#fb7185;font-weight:700;">班</span> 调休补班</span>
+          </div>
+        </div>
+
+        <div class="cal-full-grid" id="calGrid"></div>
+
+        <div class="cal-detail-panel">
+          <div class="cal-detail-info">
+            <div class="cal-detail-title" id="calSelTitle">2026年11月26日 星期四</div>
+            <div class="cal-detail-sub" id="calSelSub">农历 丙午年（马年）十月十八 · 小雪节气 · 宜写作、整理</div>
+          </div>
+          <div class="cal-detail-acts">
+            <button class="btn-g" id="calApplyDayBtn">卡片查看该日</button>
+            <button class="btn-p" id="calAddTodoDayBtn">+ 建该日待办</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide-over: City Picker (Auto Locate + Manual Search + Recent Cities) -->
+      <div class="sheet" id="citySheet">
+        <div class="sheet-head">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="sheet-title">选择城市</span>
+            <span class="city-mode-tag" id="cityModeBadge">手动锁定</span>
+          </div>
+          <button class="icon-btn" id="closeCitySheet">✕</button>
+        </div>
+
+        <div class="set-box">
+          <div class="set-row">
+            <div>
+              自动定位当前城市
+              <small id="autoLocHint">通过 IP 定位获取；定位不准时可直接在下方搜索并锁定手动城市</small>
+            </div>
+            <button type="button" class="btn-p" id="btnAutoLocate" style="padding:5px 11px;font-size:11.5px;">📡 自动定位</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>手动搜索城市（支持中文 / 拼音，选定后锁定不被定位覆盖）</label>
+          <input id="citySearchInput" placeholder="输入城市名或拼音，如：濮阳 / 郑州 / hangzhou / chengdu…" />
+        </div>
+
+        <div class="field">
+          <label>最近使用与常用城市</label>
+          <div class="quick-presets-bar" id="recentCitiesBar"></div>
+        </div>
+
+        <div class="city-list" id="cityResultList"></div>
+      </div>
+
+      <!-- Slide-over: Settings -->
+      <div class="sheet" id="settingsSheet">
+        <div class="sheet-head">
+          <span class="sheet-title">偏好设置</span>
+          <button class="icon-btn" id="closeSettings">✕</button>
+        </div>
+        <div class="set-box">
+          <div class="set-row">
+            <div>外观主题<small>与天气微景观独立解耦，始终遵循所选明暗</small></div>
+            <select id="appearanceSelect" style="background:var(--input-bg);color:var(--text-primary);border:1px solid var(--border-soft);border-radius:8px;padding:4px 8px;font-size:11.5px;">
+              <option value="dark" selected>深色玻璃</option>
+              <option value="light">浅色浅霜</option>
+            </select>
+          </div>
+          <div class="set-row">
+            <div>天气实景风景背景<small>随当前天气自动切换实景窗景图</small></div>
+            <div class="switch on" id="swPhoto"></div>
+          </div>
+          <div class="set-row">
+            <div>动态天气粒子特效<small>隐藏或全屏时自动停帧，后台 0% CPU</small></div>
+            <div class="switch on" id="swFx"></div>
+          </div>
+          <div class="set-row">
+            <div>粒子视觉强度<small id="fxLabel">标准氛围</small></div>
+            <select id="fxIntensity" style="background:var(--input-bg);color:var(--text-primary);border:1px solid var(--border-soft);border-radius:8px;padding:4px 8px;font-size:11.5px;">
+              <option value="soft">柔和极简</option>
+              <option value="normal" selected>标准氛围</option>
+              <option value="rich">沉浸浓郁</option>
+            </select>
+          </div>
+          <div class="set-row">
+            <div>玻璃底色浓度<small id="opLabel">78%</small></div>
+            <input id="opSlider" type="range" min="58" max="92" value="78" style="width:110px;accent-color:var(--accent);" />
+          </div>
+        </div>
+        <div class="set-box">
+          <div class="set-row">
+            <div>全屏应用 / 游戏自动静默<small>不弹出、不遮挡全屏画面</small></div>
+            <div class="switch on" data-sw-toast="全屏自动静默"></div>
+          </div>
+          <div class="set-row">
+            <div>开机静默启动<small>随 Windows 驻留托盘</small></div>
+            <div class="switch on" data-sw-toast="开机静默启动"></div>
+          </div>
+          <div class="set-row">
+            <div>本地 JSON 备份<small>纯本地存储，重装零丢失</small></div>
+            <button class="btn-g" id="exportBtn" style="padding:4px 10px;font-size:11px;">导出 JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide-over: Add Shortcut (Native Dialog Picker per Type) -->
+      <div class="sheet" id="scSheet">
+        <div class="sheet-head">
+          <span class="sheet-title">添加快捷启动</span>
+          <button class="icon-btn" id="closeScSheet">✕</button>
+        </div>
+
+        <!-- Type Segmented Switch -->
+        <div class="seg-tabs" id="scTypeTabs">
+          <button class="seg-tab active" data-addtype="app">📦 应用 / 文件</button>
+          <button class="seg-tab" data-addtype="folder">📁 本地目录</button>
+          <button class="seg-tab" data-addtype="url">🌐 常用网页</button>
+        </div>
+
+        <!-- Hidden real browser pickers (simulating Windows native file/folder dialogs) -->
+        <input type="file" id="nativeFileInput" style="display:none;" accept=".exe,.lnk,.bat,.cmd,.pdf,.docx,.xlsx,.md,.txt,*/*" />
+        <input type="file" id="nativeFolderInput" style="display:none;" webkitdirectory directory />
+
+        <!-- Mode A/B: Native File or Folder Picker Zone -->
+        <div id="scLocalPickerWrap" style="display:flex;flex-direction:column;gap:9px;">
+          <div class="picker-zone" id="scPickerZone">
+            <div class="picker-zone-ico" id="pickerZoneIco">📂</div>
+            <div class="picker-zone-title" id="pickerZoneTitle">点击打开系统选择框，或把文件拖到这里</div>
+            <div class="picker-zone-sub" id="pickerZoneSub">自动解析 .exe / .lnk / 文档名称并提取 Windows 原生高清图标</div>
+            <button type="button" class="btn-p" id="triggerPickerBtn" style="margin-top:2px;">浏览选择应用 / 文件…</button>
+          </div>
+
+          <!-- Selected Preview Card (shown once picked) -->
+          <div class="picked-card" id="scPickedCard" style="display:none;">
+            <div class="picked-ico" id="scPickedIco">📦</div>
+            <div class="picked-info">
+              <div class="picked-name" id="scPickedName">已选择目标</div>
+              <div class="picked-path" id="scPickedPath">自动提取原图标 · 点击右侧可重选</div>
+            </div>
+            <button type="button" class="btn-g" id="rePickBtn" style="padding:4px 9px;font-size:11px;">重新选择</button>
+          </div>
+
+          <div class="field">
+            <label id="scPresetLabel">常用系统应用快选</label>
+            <div class="quick-presets-bar" id="scQuickPresets"></div>
+          </div>
+        </div>
+
+        <!-- Mode C: URL Input (Only shown for Web links) -->
+        <div id="scUrlWrap" style="display:none;flex-direction:column;gap:9px;">
+          <div class="field">
+            <label>网页地址（桌面版自动获取网站图标）</label>
+            <input id="scUrlInput" placeholder="https://mp.weixin.qq.com" />
+          </div>
+          <div class="field">
+            <label>常用网页快选</label>
+            <div class="quick-presets-bar">
+              <button type="button" class="preset-pill" data-urlpreset="公众号后台|https://mp.weixin.qq.com|📰">📰 公众号后台</button>
+              <button type="button" class="preset-pill" data-urlpreset="GitHub|https://github.com|🐙">🐙 GitHub</button>
+              <button type="button" class="preset-pill" data-urlpreset="知乎|https://www.zhihu.com|💡">💡 知乎</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Editable Display Name (Auto-filled after picking) -->
+        <div class="field">
+          <label>显示名称（选定后自动填充，可按需微调）</label>
+          <input id="scName" placeholder="选择文件 / 目录后自动填入" />
+        </div>
+
+        <div class="sheet-foot">
+          <button class="btn-g" id="cancelSc">取消</button>
+          <button class="btn-p" id="saveSc">添加到启动舱</button>
+        </div>
+      </div>
+
+      <!-- Slide-over: Edit Todo -->
+      <div class="sheet" id="todoSheet">
+        <div class="sheet-head">
+          <span class="sheet-title">编辑待办详情</span>
+          <button class="icon-btn" id="closeTodoSheet">✕</button>
+        </div>
+        <div class="field"><label>标题</label><input id="edTitle" /></div>
+        <div class="field-row">
+          <div class="field">
+            <label>优先级</label>
+            <select id="edPrio"><option value="high">高优先级</option><option value="mid">中优先级</option><option value="low">低优先级</option></select>
+          </div>
+          <div class="field"><label>标签（可选）</label><input id="edTag" placeholder="如：公众号" /></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>计划日期（11月）</label><input id="edDay" type="number" min="1" max="30" /></div>
+          <div class="field"><label>提醒时间（可选）</label><input id="edTime" placeholder="如：14:30" /></div>
+        </div>
+        <div class="field"><label>备注</label><textarea id="edNote" rows="2" placeholder="补充关键要点、链接或前置条件…"></textarea></div>
+        <div class="sheet-foot">
+          <button class="btn-g" id="cancelEd">取消</button>
+          <button class="btn-p" id="saveEd">保存修改</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Prototype Control Dock -->
+  <div class="proto-dock">
+    <div class="proto-row">
+      <span class="proto-label">外观主题</span>
+      <button class="proto-btn active" data-abtn="dark">深色主题</button>
+      <button class="proto-btn" data-abtn="light">浅色主题</button>
+      <span style="width:1px;height:12px;background:rgba(255,255,255,0.14);margin:0 4px;"></span>
+      <span class="proto-label">动态天气</span>
+      <button class="proto-btn" data-wbtn="rain">🌧️ 夜雨</button>
+      <button class="proto-btn" data-wbtn="snow">❄️ 初雪</button>
+      <button class="proto-btn active" data-wbtn="sunny">☀️ 晴昼</button>
+      <button class="proto-btn" data-wbtn="mist">🌫️ 晨雾</button>
+      <button class="proto-btn" data-wbtn="storm">⛈️ 雷雨</button>
+      <button class="proto-btn" data-wbtn="starry">🌙 晴夜</button>
+      <span class="engine-pill" id="engineStatus">● 天气引擎 60fps</span>
+    </div>
+    <div class="proto-row">
+      <span class="proto-label">存在形态</span>
+      <button class="proto-btn active" data-mbtn="stealth">隐身热键 (Alt+K)</button>
+      <button class="proto-btn" data-mbtn="pill">顶部灵动微胶囊</button>
+      <button class="proto-btn" data-mbtn="ambient">桌面壁纸沉底层</button>
+      <span style="width:1px;height:12px;background:rgba(255,255,255,0.14);margin:0 4px;"></span>
+      <span class="proto-label" style="min-width:34px;">壁纸</span>
+      <button class="proto-btn active" data-wpbtn="aurora">极光</button>
+      <button class="proto-btn" data-wpbtn="forest">深林</button>
+      <button class="proto-btn" data-wpbtn="warm">暖木</button>
+      <button class="proto-btn" data-wpbtn="light">浅灰</button>
+    </div>
+  </div>
+
+  <!-- Simulated Taskbar -->
+  <div class="taskbar">
+    <div style="font-size:11px;color:rgba(148,163,184,0.85);">按 <kbd style="padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.12);color:#fff;">Alt + K</kbd> 秒呼 · <kbd style="padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.12);color:#fff;">Esc</kbd> 秒隐</div>
+    <div class="tb-mid">
+      <div class="tb-ico">⊞</div><div class="tb-ico">🌐</div><div class="tb-ico">⌘</div><div class="tb-ico">📁</div>
+    </div>
+    <div class="tb-right">
+      <button class="tray-btn" id="trayBtn">
+        <span style="width:6px;height:6px;border-radius:50%;background:#7dd3fc;box-shadow:0 0 8px #7dd3fc;"></span>
+        LumiDesk
+      </button>
+      <span id="trayClock" style="font-variant-numeric:tabular-nums;">10:22</span>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+  const weatherPresets = {
+    rain: {
+      icon: '🌧️', label: '夜雨', temp: '11°', range: '9° ~ 15°', hum: '88%', aqi: '优 32', feel: '9°',
+      photo: './assets/weather/rain.jpg',
+      quotes: [
+        '细雨轻叩窗棂，听一阵雨声，世界慢慢安静了下来。',
+        '青瓦沾湿微凉，屋檐下听雨，偷得浮生半日闲。',
+        '烟雨落满山湖，愿此刻的风轻柔，心事也松弛下来。'
+      ]
+    },
+    snow: {
+      icon: '❄️', label: '初雪', temp: '-2°', range: '-5° ~ 1°', hum: '79%', aqi: '优 24', feel: '-6°',
+      photo: './assets/weather/snow.jpg',
+      quotes: [
+        '雪落无声，山河素白，连时光都变得格外温柔。',
+        '松枝轻挂初霜，煮一壶热茶，看雪花慢慢飘过窗前。',
+        '风雪温柔落满林间，愿今日心境如初雪般澄澈明朗。'
+      ]
+    },
+    sunny: {
+      icon: '☀️', label: '晴昼', temp: '22°', range: '14° ~ 24°', hum: '42%', aqi: '优 28', feel: '23°',
+      photo: './assets/weather/sunny.jpg',
+      quotes: [
+        '晴空万里，微风不燥，阳光恰好落进心底。',
+        '云淡风轻，抬头看看窗外，今天是被阳光偏爱的一天。',
+        '天蓝得像刚洗过一样，连呼吸都带着清甜的暖意。'
+      ]
+    },
+    mist: {
+      icon: '🌫️', label: '晨雾', temp: '7°', range: '6° ~ 18°', hum: '87%', aqi: '良 86', feel: '6°',
+      photo: './assets/weather/mist.jpg',
+      quotes: [
+        '远山藏进轻纱般的晨雾里，万物都在慢慢苏醒。',
+        '薄雾轻绕林梢，湖面如镜，感受这一刻独有的静谧。',
+        '云雾漫过青黛山谷，世界朦胧而温柔，不必急着赶路。'
+      ]
+    },
+    storm: {
+      icon: '⛈️', label: '雷雨', temp: '15°', range: '13° ~ 19°', hum: '94%', aqi: '优 19', feel: '14°',
+      photo: './assets/weather/storm.jpg',
+      quotes: [
+        '窗外骤雨疾风，屋檐下灯火温暖，自在又安心。',
+        '云海翻涌过天际，大雨洗过之后，会有格外清新的风。',
+        '听远空闷雷低吟，躲进温暖一隅，静候雨过天晴。'
+      ]
+    },
+    starry: {
+      icon: '🌙', label: '晴夜', temp: '13°', range: '10° ~ 18°', hum: '54%', aqi: '优 35', feel: '12°',
+      photo: './assets/weather/starry.jpg',
+      quotes: [
+        '月色温柔，星河低垂，晚风轻轻拂过人间。',
+        '繁星点点落满湖面，愿今夜心绪宁静，好梦无忧。',
+        '抬头可见银河微光，宇宙辽阔，此刻值得好好放松。'
+      ]
+    }
+  };
+  let quoteIdx = 0;
+  let photoEnabled = true;
+  let activePhotoSlot = 0;
+  const weatherOrder = ['rain', 'snow', 'sunny', 'mist', 'storm', 'starry'];
+
+  let currentAppearance = 'dark';
+  let currentWeather = 'sunny';
+  let presenceMode = 'stealth';
+  let canvasVisible = true;
+  let fxEnabled = true;
+  let fxMultiplier = 1.0;
+  let editingSc = false;
+  let scCategory = 'all';
+  let dragScIdx = null;
+  let editingTodoId = null;
+  let selectedDay = null;
+  let todoFilter = 'today'; // today | all | high | done
+  let searchQuery = '';
+  let newPreset = 'today';
+  let prioIdx = 1;
+  let calYear = 2026;
+  let calMonth = 11;
+
+  const prios = ['high', 'mid', 'low'];
+  const prioColors = { high: 'var(--prio-high)', mid: 'var(--prio-mid)', low: 'var(--prio-low)' };
+  const scTypeLabels = { app: '应用', folder: '目录', url: '网页' };
+
+  let shortcuts = [
+    { name: '计算器', icon: '🧮', type: 'app', target: 'calc.exe', glow: 'rgba(167, 139, 250, 0.42)' },
+    { name: '此电脑', icon: '🖥️', type: 'folder', target: 'explorer.exe', glow: 'rgba(251, 191, 36, 0.42)' },
+    { name: '公众号后台', icon: '✍️', type: 'url', target: 'https://mp.weixin.qq.com', glow: 'rgba(56, 189, 248, 0.42)' },
+    { name: '截图工具', icon: '✂️', type: 'app', target: 'SnippingTool.exe', glow: 'rgba(52, 211, 153, 0.42)' },
+    { name: '项目目录', icon: '📂', type: 'folder', target: 'E:\\Project', glow: 'rgba(244, 114, 182, 0.42)' },
+    { name: '终端', icon: '⌨️', type: 'app', target: 'wt.exe', glow: 'rgba(148, 163, 184, 0.42)' },
+    { name: '微信', icon: '💬', type: 'app', target: 'WeChat.exe', glow: 'rgba(74, 222, 128, 0.42)' },
+    { name: '素材灵感库', icon: '📚', type: 'folder', target: 'E:\\Project\\Writing', glow: 'rgba(251, 146, 60, 0.42)' },
+  ];
+
+  let todos = [
+    { id: 1, text: '公众号工作流设计与选题框架整理', tag: '公众号', day: 26, time: '14:00', prio: 'high', pinned: true, note: '整理本周 3 个选题方向并配图', done: false },
+    { id: 2, text: '申请微信邮箱记录归档', tag: '行政', day: 26, time: '17:30', prio: 'mid', pinned: false, note: '', done: false },
+    { id: 3, text: '物联网公司服务器清单梳理', tag: '技术', day: 27, time: '10:00', prio: 'high', pinned: false, note: '核对到期时间与监控告警', done: false },
+    { id: 4, text: '苏科项目跟进与节点确认', tag: '合作', day: 28, time: '09:30', prio: 'low', pinned: false, note: '', done: false },
+    { id: 5, text: '敲定 LumiDesk 2.0 氛围原型方案', tag: '产品', day: 26, time: '10:00', prio: 'mid', pinned: false, note: '', done: true },
+  ];
+
+  const desktop = document.getElementById('desktop');
+  const lumiCanvas = document.getElementById('lumiCanvas');
+  const lumiBackdrop = document.getElementById('lumiBackdrop');
+  const ambientPill = document.getElementById('ambientPill');
+  const workWindow = document.getElementById('workWindow');
+  const engineStatus = document.getElementById('engineStatus');
+  const toastEl = document.getElementById('toast');
+
+  let toastTimer;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  // ====== Presence Engine ======
+  function updateEngineState() {
+    const active = fxEnabled && (canvasVisible || presenceMode === 'pill' || presenceMode === 'ambient');
+    engineStatus.classList.toggle('sleep', !active);
+    engineStatus.textContent = active ? '● 天气引擎 60fps' : '○ 隐藏休眠 0% CPU';
+    document.getElementById('weatherStage').classList.toggle('paused', !canvasVisible && presenceMode !== 'ambient');
+    if (active && !rafId) startWeatherLoop();
+    if (!active && rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  }
+
+  function setCanvasVisible(show) {
+    canvasVisible = show;
+    if (presenceMode === 'ambient') {
+      lumiCanvas.classList.remove('hidden');
+      lumiCanvas.classList.add('ambient-layer');
+      lumiBackdrop.classList.remove('active');
+      ambientPill.classList.remove('visible');
+      updateEngineState();
+      return;
+    }
+    lumiCanvas.classList.remove('ambient-layer');
+    if (show) {
+      lumiCanvas.classList.remove('hidden');
+      lumiBackdrop.classList.add('active');
+      ambientPill.classList.remove('visible');
+    } else {
+      lumiCanvas.classList.add('hidden');
+      lumiBackdrop.classList.remove('active');
+      ambientPill.classList.toggle('visible', presenceMode === 'pill');
+    }
+    updateEngineState();
+  }
+
+  function setPresenceMode(next) {
+    presenceMode = next;
+    document.querySelectorAll('[data-mbtn]').forEach(b => b.classList.toggle('active', b.dataset.mbtn === next));
+    document.getElementById('btnSwitchAmbient').classList.toggle('active', next === 'ambient');
+    document.getElementById('btnSwitchPill').classList.toggle('active', next === 'pill');
+    if (next === 'ambient') { setCanvasVisible(true); showToast('已沉降至桌面壁纸层：工作窗口可直接覆盖其上'); }
+    else if (next === 'pill') { setCanvasVisible(false); showToast('已收缩为顶部灵动微胶囊：点击顶部药丸流体展开'); }
+    else { setCanvasVisible(true); showToast('已切换隐身热键模式：按 Esc 或点外部 0px 隐身休眠'); }
+  }
+
+  document.querySelectorAll('[data-mbtn]').forEach(b => b.addEventListener('click', () => setPresenceMode(b.dataset.mbtn)));
+  document.getElementById('btnSwitchPill').addEventListener('click', () => setPresenceMode('pill'));
+  document.getElementById('btnSwitchAmbient').addEventListener('click', () => setPresenceMode(presenceMode === 'ambient' ? 'stealth' : 'ambient'));
+  document.getElementById('btnHideCanvas').addEventListener('click', () => {
+    if (presenceMode === 'ambient') presenceMode = 'stealth';
+    document.querySelectorAll('[data-mbtn]').forEach(b => b.classList.toggle('active', b.dataset.mbtn === presenceMode));
+    setCanvasVisible(false);
+  });
+  lumiBackdrop.addEventListener('click', () => { if (presenceMode !== 'ambient') setCanvasVisible(false); });
+  ambientPill.addEventListener('click', () => setCanvasVisible(true));
+  document.getElementById('trayBtn').addEventListener('click', () => { if (presenceMode !== 'ambient') setCanvasVisible(!canvasVisible); });
+  document.getElementById('quickSummonBtn').addEventListener('click', () => { if (presenceMode === 'ambient') setPresenceMode('stealth'); setCanvasVisible(!canvasVisible); });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (presenceMode === 'ambient') setPresenceMode('stealth'); setCanvasVisible(!canvasVisible); }
+    else if (e.key === 'Escape') {
+      const sheet = document.querySelector('.sheet.open');
+      if (sheet) { sheet.classList.remove('open'); return; }
+      if (canvasVisible && presenceMode !== 'ambient') setCanvasVisible(false);
+    }
+  });
+
+  // ====== Work Window Drag & Max ======
+  const wt = document.getElementById('workTitlebar');
+  let dragging = false, dx = 0, dy = 0;
+  wt.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button') || workWindow.classList.contains('expanded')) return;
+    dragging = true; workWindow.classList.add('dragging');
+    const r = workWindow.getBoundingClientRect(); dx = e.clientX - r.left; dy = e.clientY - r.top;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    workWindow.style.left = `${Math.max(0, Math.min(window.innerWidth - 180, e.clientX - dx))}px`;
+    workWindow.style.top = `${Math.max(48, Math.min(window.innerHeight - 120, e.clientY - dy))}px`;
+  });
+  window.addEventListener('mouseup', () => { dragging = false; workWindow.classList.remove('dragging'); });
+  document.getElementById('toggleMaxBtn').addEventListener('click', (e) => {
+    workWindow.classList.toggle('expanded');
+    e.target.textContent = workWindow.classList.contains('expanded') ? '还原窗口' : '最大化测试';
+  });
+
+  // ====== Appearance & Weather ======
+  function applyAppearance(next) {
+    currentAppearance = next;
+    desktop.setAttribute('data-appearance', next);
+    document.querySelectorAll('[data-abtn]').forEach(b => b.classList.toggle('active', b.dataset.abtn === next));
+    document.getElementById('appearanceSelect').value = next;
+  }
+  document.querySelectorAll('[data-abtn]').forEach(b => b.addEventListener('click', () => applyAppearance(b.dataset.abtn)));
+  document.getElementById('appearanceSelect').addEventListener('change', (e) => applyAppearance(e.target.value));
+
+  function swapStagePhoto(src) {
+    const imgA = document.getElementById('stagePhotoA');
+    const imgB = document.getElementById('stagePhotoB');
+    const incoming = activePhotoSlot === 0 ? imgB : imgA;
+    const outgoing = activePhotoSlot === 0 ? imgA : imgB;
+    activePhotoSlot = 1 - activePhotoSlot;
+    incoming.src = src;
+    requestAnimationFrame(() => {
+      incoming.classList.add('active');
+      outgoing.classList.remove('active');
+    });
+  }
+
+  function applyWeather(key) {
+    currentWeather = key;
+    quoteIdx = 0;
+    const p = weatherPresets[key];
+    desktop.setAttribute('data-weather', key);
+    document.getElementById('weatherCycleChip').textContent = `${p.icon} ${p.label} · 切换`;
+    document.getElementById('stageTemp').textContent = p.temp;
+    document.getElementById('stageRange').textContent = p.range;
+    document.getElementById('stagePoetry').textContent = p.quotes[0];
+    document.getElementById('mHum').textContent = p.hum;
+    document.getElementById('mAqi').textContent = p.aqi;
+    document.getElementById('mFeel').textContent = p.feel;
+    document.getElementById('pillWeatherIcon').textContent = p.icon;
+    document.getElementById('pillTemp').textContent = p.temp;
+    document.querySelectorAll('[data-wbtn]').forEach(b => b.classList.toggle('active', b.dataset.wbtn === key));
+    swapStagePhoto(p.photo);
+    initParticles();
+  }
+
+  document.getElementById('stagePoetry').addEventListener('click', () => {
+    const quotes = weatherPresets[currentWeather].quotes;
+    quoteIdx = (quoteIdx + 1) % quotes.length;
+    document.getElementById('stagePoetry').textContent = quotes[quoteIdx];
+  });
+
+  document.getElementById('swPhoto').addEventListener('click', (e) => {
+    photoEnabled = e.target.classList.toggle('on');
+    document.getElementById('weatherStage').classList.toggle('no-photo', !photoEnabled);
+    showToast(photoEnabled ? '已开启实景天气风景背景' : '已切换为纯净光影渐变背景');
+  });
+  document.querySelectorAll('[data-wbtn]').forEach(b => b.addEventListener('click', () => applyWeather(b.dataset.wbtn)));
+  document.getElementById('weatherCycleChip').addEventListener('click', () => {
+    applyWeather(weatherOrder[(weatherOrder.indexOf(currentWeather) + 1) % weatherOrder.length]);
+  });
+  const cityCatalog = [
+    { name: '濮阳', region: '河南省 · 濮阳市', py: 'puyang', lat: 35.76, lon: 115.03 },
+    { name: '郑州', region: '河南省 · 郑州市', py: 'zhengzhou', lat: 34.75, lon: 113.62 },
+    { name: '北京', region: '北京市 · 朝阳区', py: 'beijing', lat: 39.90, lon: 116.41 },
+    { name: '上海', region: '上海市 · 浦东新区', py: 'shanghai', lat: 31.23, lon: 121.47 },
+    { name: '杭州', region: '浙江省 · 杭州市', py: 'hangzhou', lat: 30.27, lon: 120.15 },
+    { name: '深圳', region: '广东省 · 深圳市', py: 'shenzhen', lat: 22.54, lon: 114.06 },
+    { name: '广州', region: '广东省 · 广州市', py: 'guangzhou', lat: 23.13, lon: 113.26 },
+    { name: '成都', region: '四川省 · 成都市', py: 'chengdu', lat: 30.57, lon: 104.07 },
+    { name: '苏州', region: '江苏省 · 苏州市', py: 'suzhou', lat: 31.30, lon: 120.58 },
+    { name: '南京', region: '江苏省 · 南京市', py: 'nanjing', lat: 32.06, lon: 118.80 },
+    { name: '武汉', region: '湖北省 · 武汉市', py: 'wuhan', lat: 30.59, lon: 114.30 },
+    { name: '西安', region: '陕西省 · 西安市', py: 'xian', lat: 34.34, lon: 108.94 },
+    { name: '青岛', region: '山东省 · 青岛市', py: 'qingdao', lat: 36.07, lon: 120.38 },
+    { name: '重庆', region: '重庆市 · 渝中区', py: 'chongqing', lat: 29.56, lon: 106.55 },
+    { name: '厦门', region: '福建省 · 厦门市', py: 'xiamen', lat: 24.48, lon: 118.09 },
+    { name: '长沙', region: '湖南省 · 长沙市', py: 'changsha', lat: 28.23, lon: 112.94 }
+  ];
+  let currentCity = cityCatalog[0];
+  let cityMode = 'manual'; // auto | manual
+  let recentCities = ['濮阳', '郑州', '杭州', '北京', '上海'];
+
+  const citySheet = document.getElementById('citySheet');
+  const citySearchInput = document.getElementById('citySearchInput');
+
+  function selectCity(cityObj, mode) {
+    currentCity = cityObj;
+    cityMode = mode;
+    document.getElementById('cityName').textContent = cityObj.name;
+    document.getElementById('cityModeBadge').textContent = mode === 'auto' ? '自动定位' : '手动锁定';
+    recentCities = [cityObj.name, ...recentCities.filter(n => n !== cityObj.name)].slice(0, 6);
+    renderCityPicker();
+    citySheet.classList.remove('open');
+    showToast(`${mode === 'auto' ? '自动定位成功' : '已手动锁定城市'}：${cityObj.name}（${cityObj.region}）`);
+  }
+
+  function renderCityPicker() {
+    document.getElementById('cityModeBadge').textContent = cityMode === 'auto' ? '自动定位' : '手动锁定';
+    const bar = document.getElementById('recentCitiesBar');
+    bar.innerHTML = recentCities.map(name => `<button type="button" class="preset-pill ${name === currentCity.name ? 'active' : ''}" data-rcity="${name}">${name}</button>`).join('');
+    bar.querySelectorAll('[data-rcity]').forEach(b => b.addEventListener('click', () => {
+      const found = cityCatalog.find(c => c.name === b.dataset.rcity);
+      if (found) selectCity(found, 'manual');
+    }));
+
+    const q = citySearchInput.value.trim().toLowerCase();
+    const matches = cityCatalog.filter(c => !q || c.name.includes(q) || c.region.includes(q) || c.py.includes(q));
+    const listEl = document.getElementById('cityResultList');
+    if (!matches.length) {
+      listEl.innerHTML = `<div style="text-align:center;padding:24px 0;font-size:12px;color:var(--text-muted);">未匹配内置演示城市（正式版直连 Open-Meteo 支持全国区县实时搜索）</div>`;
+      return;
+    }
+    listEl.innerHTML = matches.map(c => `
+      <div class="city-row ${c.name === currentCity.name ? 'active' : ''}" data-pickcity="${c.name}">
+        <div>
+          <div class="city-row-main">${c.name}</div>
+          <div class="city-row-sub">${c.region}</div>
+        </div>
+        <span style="font-size:10.5px;color:var(--text-muted);font-variant-numeric:tabular-nums;">${c.lat.toFixed(2)}°N, ${c.lon.toFixed(2)}°E</span>
+      </div>
+    `).join('');
+    listEl.querySelectorAll('[data-pickcity]').forEach(el => el.addEventListener('click', () => {
+      const found = cityCatalog.find(c => c.name === el.dataset.pickcity);
+      if (found) selectCity(found, 'manual');
+    }));
+  }
+
+  document.getElementById('cityBtn').addEventListener('click', () => {
+    citySearchInput.value = '';
+    renderCityPicker();
+    citySheet.classList.add('open');
+    setTimeout(() => citySearchInput.focus(), 120);
+  });
+  document.getElementById('closeCitySheet').addEventListener('click', () => citySheet.classList.remove('open'));
+  citySearchInput.addEventListener('input', () => renderCityPicker());
+  document.getElementById('btnAutoLocate').addEventListener('click', () => {
+    const simulated = cityCatalog[0];
+    selectCity(simulated, 'auto');
+  });
+  document.querySelectorAll('[data-wpbtn]').forEach(b => b.addEventListener('click', () => {
+    desktop.setAttribute('data-wp', b.dataset.wpbtn);
+    document.querySelectorAll('[data-wpbtn]').forEach(x => x.classList.toggle('active', x === b));
+  }));
+
+  // ====== Live Clock ======
+  function tickClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('clockH').textContent = h;
+    document.getElementById('clockM').textContent = m;
+    document.getElementById('pillClock').textContent = `${h}:${m}`;
+    document.getElementById('trayClock').textContent = `${h}:${m}`;
+  }
+  tickClock();
+  setInterval(tickClock, 15000);
+
+  // ====== Real Chinese Lunar, Solar Terms & Legal Holidays Engine (2026-2027) ======
+  const TODAY_Y = 2026, TODAY_M = 11, TODAY_D = 26;
+  let inspectedDate = { y: TODAY_Y, m: TODAY_M, d: TODAY_D }; // shown on Today/Selected Card
+  let pickerDate = { y: TODAY_Y, m: TODAY_M, d: TODAY_D };    // highlighted inside Full Calendar Sheet
+
+  const solarTermsTable = {
+    '2026-01-05':'小寒','2026-01-20':'大寒','2026-02-04':'立春','2026-02-18':'雨水','2026-03-05':'惊蛰','2026-03-20':'春分',
+    '2026-04-05':'清明','2026-04-20':'谷雨','2026-05-05':'立夏','2026-05-21':'小满','2026-06-05':'芒种','2026-06-21':'夏至',
+    '2026-07-07':'小暑','2026-07-23':'大暑','2026-08-07':'立秋','2026-08-23':'处暑','2026-09-07':'白露','2026-09-23':'秋分',
+    '2026-10-08':'寒露','2026-10-23':'霜降','2026-11-07':'立冬','2026-11-22':'小雪','2026-12-07':'大雪','2026-12-22':'冬至',
+    '2027-01-05':'小寒','2027-01-20':'大寒','2027-02-04':'立春','2027-02-19':'雨水','2027-03-06':'惊蛰','2027-03-21':'春分',
+    '2027-04-05':'清明','2027-04-20':'谷雨','2027-05-06':'立夏','2027-05-21':'小满','2027-06-06':'芒种','2027-06-21':'夏至'
+  };
+
+  // Legal holiday & makeup workday map (rest = 法定休假, work = 调休补班)
+  const holidaySchedule = {
+    '2026-09-25':{ type:'rest', name:'中秋节' }, '2026-09-26':{ type:'rest', name:'中秋休' }, '2026-09-27':{ type:'rest', name:'中秋休' },
+    '2026-09-20':{ type:'work', name:'国庆调休' }, '2026-10-10':{ type:'work', name:'国庆调休' },
+    '2026-10-01':{ type:'rest', name:'国庆节' }, '2026-10-02':{ type:'rest', name:'国庆休' }, '2026-10-03':{ type:'rest', name:'国庆休' },
+    '2026-10-04':{ type:'rest', name:'国庆休' }, '2026-10-05':{ type:'rest', name:'国庆休' }, '2026-10-06':{ type:'rest', name:'国庆休' }, '2026-10-07':{ type:'rest', name:'国庆休' },
+    '2027-01-01':{ type:'rest', name:'元旦' }, '2027-01-02':{ type:'rest', name:'元旦休' }, '2027-01-03':{ type:'rest', name:'元旦休' },
+    '2027-02-05':{ type:'rest', name:'除夕' }, '2027-02-06':{ type:'rest', name:'春节' }, '2027-02-07':{ type:'rest', name:'春节休' },
+    '2027-02-08':{ type:'rest', name:'春节休' }, '2027-02-09':{ type:'rest', name:'春节休' }, '2027-02-10':{ type:'rest', name:'春节休' }, '2027-02-11':{ type:'rest', name:'春节休' },
+    '2027-01-31':{ type:'work', name:'春节调休' }, '2027-02-14':{ type:'work', name:'春节调休' },
+    '2027-04-03':{ type:'rest', name:'清明休' }, '2027-04-04':{ type:'rest', name:'清明休' }, '2027-04-05':{ type:'rest', name:'清明节' },
+    '2027-05-01':{ type:'rest', name:'劳动节' }, '2027-05-02':{ type:'rest', name:'五一休' }, '2027-05-03':{ type:'rest', name:'五一休' }, '2027-05-04':{ type:'rest', name:'五一休' }, '2027-05-05':{ type:'rest', name:'五一休' },
+    '2027-04-25':{ type:'work', name:'五一调休' }, '2027-05-08':{ type:'work', name:'五一调休' }
+  };
+
+  const extraFestivals = { '11-26': '感恩节', '12-25': '圣诞节', '02-14': '情人节', '03-08': '妇女节', '06-01': '儿童节' };
+  const lunarDayNames = ['','初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
+  const weekdaysCN = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+  const yiPool = ['写作 · 整理 · 复盘', '规划 · 沟通 · 推进', '深度思考 · 归档', '轻装出行 · 阅读', '技术攻坚 · 总结'];
+  const jiPool = ['熬夜 · 临时改计划', '盲目开新坑 · 分心', '拖延 · 过度焦虑', '久坐不动 · 忘喝水', '冲动消费 · 杂乱'];
+
+  const chineseFmt = (() => {
+    try { return new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' }); }
+    catch { return null; }
+  })();
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function dateKey(y, m, d) { return `${y}-${pad2(m)}-${pad2(d)}`; }
+
+  function getWeekOfYear(y, m, d) {
+    const dt = new Date(y, m - 1, d);
+    const start = new Date(y, 0, 1);
+    return Math.ceil((((dt - start) / 86400000) + start.getDay() + 1) / 7);
+  }
+
+  function getLunarInfo(y, m, d) {
+    const dt = new Date(y, m - 1, d);
+    let ganzhi = y === 2026 ? '丙午年（马年）' : y === 2027 ? '丁未年（羊年）' : `${y}农历`;
+    let lunarMonth = '十月';
+    let lunarDay = '十八';
+    if (chineseFmt) {
+      const parts = chineseFmt.formatToParts(dt);
+      const yr = parts.find(p => p.type === 'yearName')?.value || '';
+      const mo = parts.find(p => p.type === 'month')?.value || '';
+      const dyNum = Number(parts.find(p => p.type === 'day')?.value || 1);
+      if (yr) {
+        const zodiacMap = { '子':'鼠','丑':'牛','寅':'虎','卯':'兔','辰':'龙','巳':'蛇','午':'马','未':'羊','申':'猴','酉':'鸡','戌':'狗','亥':'猪' };
+        const z = zodiacMap[yr[1]] || '';
+        ganzhi = `${yr}年${z ? `（${z}年）` : ''}`;
+      }
+      if (mo) lunarMonth = mo;
+      lunarDay = lunarDayNames[dyNum] || `${dyNum}日`;
+    }
+    const key = dateKey(y, m, d);
+    const md = `${pad2(m)}-${pad2(d)}`;
+    const term = solarTermsTable[key] || '';
+    const hol = holidaySchedule[key] || null;
+    const extra = extraFestivals[md] || '';
+    const label = (hol && !hol.name.endsWith('休') && !hol.name.endsWith('调休') ? hol.name : '') || term || extra || (lunarDay === '初一' ? lunarMonth : lunarDay);
+    const isHighlight = Boolean((hol && hol.type === 'rest') || term || extra || lunarDay === '初一');
+    const wk = dt.getDay();
+    const isWeekend = wk === 0 || wk === 6;
+    const seed = (y * 31 + m * 13 + d) % yiPool.length;
+    return {
+      y, m, d, key, weekday: weekdaysCN[wk], weekNo: getWeekOfYear(y, m, d),
+      ganzhi, lunarMonth, lunarDay, lunarFull: `${lunarMonth}${lunarDay}`,
+      term, hol, extra, cellLabel: label, isHighlight, isWeekend,
+      yi: yiPool[seed], ji: jiPool[seed]
+    };
+  }
+
+  function getNextHolidayCountdown(y, m, d) {
+    const cur = new Date(y, m - 1, d);
+    const upcoming = [
+      { date: new Date(2027, 0, 1), name: '元旦' },
+      { date: new Date(2027, 1, 6), name: '春节' },
+      { date: new Date(2027, 3, 5), name: '清明' },
+      { date: new Date(2027, 4, 1), name: '五一' }
+    ];
+    for (const h of upcoming) {
+      const diff = Math.round((h.date - cur) / 86400000);
+      if (diff > 0) return `距${h.name} ${diff} 天`;
+      if (diff === 0) return `今天是${h.name} 🎉`;
+    }
+    return '享受当下每一天';
+  }
+
+  function renderDayCard() {
+    const info = getLunarInfo(inspectedDate.y, inspectedDate.m, inspectedDate.d);
+    const isToday = info.y === TODAY_Y && info.m === TODAY_M && info.d === TODAY_D;
+
+    document.getElementById('dcMonthHeader').textContent = `${info.y}年 ${info.m}月 · 第${info.weekNo}周`;
+    document.getElementById('dcDayNum').textContent = pad2(info.d);
+    document.getElementById('dcWeekday').textContent = info.weekday;
+    document.getElementById('dcLunarDate').textContent = info.lunarFull;
+    document.getElementById('dcGanzhi').textContent = `${info.ganzhi} · 阳历 ${info.m}月${info.d}日`;
+    document.getElementById('dcYi').textContent = info.yi;
+    document.getElementById('dcJi').textContent = info.ji;
+    document.getElementById('dcCountdown').textContent = getNextHolidayCountdown(info.y, info.m, info.d);
+    document.getElementById('dcBackToday').style.display = isToday ? 'none' : 'inline-block';
+
+    const statusEl = document.getElementById('dcStatusBadge');
+    if (info.hol?.type === 'rest') statusEl.innerHTML = `<span class="badge-rest">休 · ${info.hol.name}</span>`;
+    else if (info.hol?.type === 'work') statusEl.innerHTML = `<span class="badge-work">班 · ${info.hol.name}</span>`;
+    else if (info.isWeekend) statusEl.innerHTML = `<span class="badge-rest">周末休</span>`;
+    else statusEl.innerHTML = '';
+
+    const badges = [];
+    if (info.term) badges.push(`<span class="badge-fest">节气 · ${info.term}</span>`);
+    if (info.extra) badges.push(`<span class="badge-fest">${info.extra}</span>`);
+    if (!badges.length) badges.push(`<span class="badge-fest">${isToday ? '今日宜专注' : '已选日期视图'}</span>`);
+    document.getElementById('dcBadges').innerHTML = badges.join('');
+
+    const dayTodos = (info.y === 2026 && info.m === 11) ? todos.filter(t => !t.done && t.day === info.d).length : 0;
+    document.getElementById('dcTodoHint').textContent = `${isToday ? '今日' : `${info.m}/${info.d}`} ${dayTodos} 项未完成待办`;
+  }
+
+  function renderCal() {
+    renderDayCard();
+    document.getElementById('calTitle').textContent = `${calYear}年 ${calMonth}月`;
+    const grid = document.getElementById('calGrid');
+    const ws = ['一','二','三','四','五','六','日'];
+    let html = ws.map((w, i) => `<div class="cal-w ${i >= 5 ? 'wknd' : ''}">${w}</div>`).join('');
+
+    const first = new Date(calYear, calMonth - 1, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const total = new Date(calYear, calMonth, 0).getDate();
+    const prevTotal = new Date(calYear, calMonth - 1, 0).getDate();
+
+    for (let i = offset - 1; i >= 0; i--) html += `<div class="cal-d other"><span class="cal-dn">${prevTotal - i}</span></div>`;
+
+    const dayTodoCounts = {};
+    if (calYear === 2026 && calMonth === 11) {
+      todos.filter(t => !t.done).forEach(t => { dayTodoCounts[t.day] = (dayTodoCounts[t.day] || 0) + 1; });
+    }
+
+    for (let d = 1; d <= total; d++) {
+      const info = getLunarInfo(calYear, calMonth, d);
+      const isToday = calYear === TODAY_Y && calMonth === TODAY_M && d === TODAY_D;
+      const isSel = calYear === pickerDate.y && calMonth === pickerDate.m && d === pickerDate.d;
+      const cls = [
+        'cal-d',
+        info.hol?.type === 'rest' ? 'is-rest' : '',
+        info.hol?.type === 'work' ? 'is-work' : '',
+        isToday ? 'today' : '',
+        isSel ? 'selected' : ''
+      ].join(' ');
+      const corner = info.hol?.type === 'rest' ? '<span class="cal-tag-corner rest">休</span>'
+                   : info.hol?.type === 'work' ? '<span class="cal-tag-corner work">班</span>' : '';
+      html += `
+        <div class="${cls}" data-pickday="${d}">
+          ${dayTodoCounts[d] ? '<span class="cal-dot"></span>' : ''}
+          ${corner}
+          <span class="cal-dn">${d}</span>
+          <span class="cal-dl ${info.isHighlight ? 'fest' : ''}">${info.cellLabel}</span>
+        </div>`;
+    }
+    grid.innerHTML = html;
+
+    // Update bottom selected-day detail inside Full Calendar Sheet
+    const selInfo = getLunarInfo(pickerDate.y, pickerDate.m, pickerDate.d);
+    const holText = selInfo.hol ? (selInfo.hol.type === 'rest' ? `<span class="badge-rest">休 · ${selInfo.hol.name}</span>` : `<span class="badge-work">班 · ${selInfo.hol.name}</span>`) : (selInfo.isWeekend ? '<span class="badge-rest">周末</span>' : '');
+    document.getElementById('calSelTitle').innerHTML = `${selInfo.y}年${selInfo.m}月${selInfo.d}日 ${selInfo.weekday} ${holText}`;
+    const extraTags = [selInfo.term ? `节气：${selInfo.term}` : '', selInfo.extra || '', `宜 ${selInfo.yi}`].filter(Boolean).join(' · ');
+    document.getElementById('calSelSub').textContent = `农历 ${selInfo.ganzhi} ${selInfo.lunarFull} · ${extraTags}`;
+
+    grid.querySelectorAll('[data-pickday]').forEach(el => el.addEventListener('click', () => {
+      pickerDate = { y: calYear, m: calMonth, d: Number(el.dataset.pickday) };
+      renderCal();
+    }));
+  }
+
+  const calSheet = document.getElementById('calendarSheet');
+  document.getElementById('openCalCard').addEventListener('click', (e) => {
+    if (e.target.closest('#dcBackToday')) return;
+    calYear = inspectedDate.y; calMonth = inspectedDate.m;
+    pickerDate = { ...inspectedDate };
+    renderCal();
+    calSheet.classList.add('open');
+  });
+  document.getElementById('dcBackToday').addEventListener('click', (e) => {
+    e.stopPropagation();
+    inspectedDate = { y: TODAY_Y, m: TODAY_M, d: TODAY_D };
+    selectedDay = null;
+    todoFilter = 'today';
+    document.querySelectorAll('[data-tfilter]').forEach(x => x.classList.toggle('active', x.dataset.tfilter === 'today'));
+    renderCal(); renderTodos();
+  });
+  document.getElementById('closeCalSheet').addEventListener('click', () => calSheet.classList.remove('open'));
+  document.getElementById('calPrev').addEventListener('click', () => { calMonth--; if (calMonth < 1) { calMonth = 12; calYear--; } renderCal(); });
+  document.getElementById('calNext').addEventListener('click', () => { calMonth++; if (calMonth > 12) { calMonth = 1; calYear++; } renderCal(); });
+  document.getElementById('calToday').addEventListener('click', () => {
+    calYear = TODAY_Y; calMonth = TODAY_M;
+    pickerDate = { y: TODAY_Y, m: TODAY_M, d: TODAY_D };
+    renderCal();
+  });
+  document.querySelectorAll('[data-jump]').forEach(btn => btn.addEventListener('click', () => {
+    const [y, m, d] = btn.dataset.jump.split('-').map(Number);
+    calYear = y; calMonth = m; pickerDate = { y, m, d };
+    renderCal();
+  }));
+  document.getElementById('calApplyDayBtn').addEventListener('click', () => {
+    inspectedDate = { ...pickerDate };
+    selectedDay = (pickerDate.y === 2026 && pickerDate.m === 11) ? pickerDate.d : null;
+    if (selectedDay) {
+      todoFilter = 'all';
+      document.querySelectorAll('[data-tfilter]').forEach(x => x.classList.toggle('active', x.dataset.tfilter === 'all'));
+    }
+    calSheet.classList.remove('open');
+    renderCal(); renderTodos();
+    showToast(`日历卡片已切换至 ${pickerDate.y}年${pickerDate.m}月${pickerDate.d}日`);
+  });
+  document.getElementById('calAddTodoDayBtn').addEventListener('click', () => {
+    inspectedDate = { ...pickerDate };
+    selectedDay = (pickerDate.y === 2026 && pickerDate.m === 11) ? pickerDate.d : null;
+    calSheet.classList.remove('open');
+    renderCal(); renderTodos();
+    todoInput.focus();
+    showToast(`可直接输入并回车，为 ${pickerDate.m}月${pickerDate.d}日 新建待办`);
+  });
+
+  // ====== Upgraded Quick Launch (Categories + Drag Reorder) ======
+  document.querySelectorAll('[data-sccat]').forEach(btn => btn.addEventListener('click', () => {
+    scCategory = btn.dataset.sccat;
+    document.querySelectorAll('[data-sccat]').forEach(x => x.classList.toggle('active', x === btn));
+    renderShortcuts();
+  }));
+
+  function renderShortcuts() {
+    const grid = document.getElementById('scGrid');
+    const list = shortcuts.map((s, realIdx) => ({ ...s, realIdx })).filter(s => scCategory === 'all' || s.type === scCategory);
+    document.getElementById('scCountTag').textContent = `${list.length} 项`;
+
+    grid.innerHTML = list.map(s => `
+      <div class="sc-tile" draggable="true" data-sc="${s.realIdx}" style="--glow:${s.glow}" title="${s.name} (${s.target})">
+        ${editingSc ? `<button class="sc-del" data-scdel="${s.realIdx}">×</button>` : ''}
+        <div class="sc-ico">
+          ${s.icon}
+          <span class="sc-type-badge">${scTypeLabels[s.type]}</span>
+        </div>
+        <div class="sc-name">${s.name}</div>
+      </div>
+    `).join('');
+
+    grid.querySelectorAll('[data-scdel]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rm = shortcuts.splice(Number(b.dataset.scdel), 1)[0];
+      renderShortcuts(); showToast(`已移除「${rm.name}」`);
+    }));
+
+    grid.querySelectorAll('.sc-tile').forEach(el => {
+      const idx = Number(el.dataset.sc);
+      el.addEventListener('dragstart', () => { dragScIdx = idx; });
+      el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag-over'); });
+      el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+      el.addEventListener('drop', (e) => {
+        e.preventDefault(); el.classList.remove('drag-over');
+        if (dragScIdx === null || dragScIdx === idx) return;
+        const [moved] = shortcuts.splice(dragScIdx, 1);
+        shortcuts.splice(idx, 0, moved);
+        dragScIdx = null;
+        renderShortcuts();
+        showToast(`已调整「${moved.name}」顺序`);
+      });
+      el.addEventListener('click', () => {
+        if (editingSc) return;
+        const sc = shortcuts[idx];
+        showToast(`已秒启「${sc.name}」${presenceMode !== 'ambient' ? ' · 自动隐身' : ''}`);
+        if (presenceMode !== 'ambient') setTimeout(() => setCanvasVisible(false), 260);
+      });
+    });
+  }
+
+  document.getElementById('scEditBtn').addEventListener('click', (e) => {
+    editingSc = !editingSc;
+    e.target.classList.toggle('active', editingSc);
+    e.target.textContent = editingSc ? '完成' : '整理';
+    renderShortcuts();
+  });
+
+  const scSheet = document.getElementById('scSheet');
+  const nativeFileInput = document.getElementById('nativeFileInput');
+  const nativeFolderInput = document.getElementById('nativeFolderInput');
+  const scPickerZone = document.getElementById('scPickerZone');
+  const scPickedCard = document.getElementById('scPickedCard');
+
+  let addScType = 'app';
+  let draftScTarget = '';
+  let draftScIcon = '📦';
+
+  const localPresetCatalog = {
+    app: [
+      { name: '记事本', ico: '📝', target: 'C:\\Windows\\System32\\notepad.exe' },
+      { name: '画图', ico: '🎨', target: 'C:\\Windows\\System32\\mspaint.exe' },
+      { name: '任务管理器', ico: '📊', target: 'C:\\Windows\\System32\\Taskmgr.exe' },
+      { name: '控制面板', ico: '🎛️', target: 'control.exe' }
+    ],
+    folder: [
+      { name: '桌面', ico: '🖥️', target: 'C:\\Users\\admin\\Desktop' },
+      { name: '下载目录', ico: '📥', target: 'C:\\Users\\admin\\Downloads' },
+      { name: '文档', ico: '🗂️', target: 'C:\\Users\\admin\\Documents' },
+      { name: '截图目录', ico: '🖼️', target: 'C:\\Users\\admin\\Pictures\\Screenshots' }
+    ]
+  };
+
+  function guessIconForFile(filename) {
+    const ext = (filename.split('.').pop() || '').toLowerCase();
+    if (ext === 'exe' || ext === 'lnk') return '🚀';
+    if (ext === 'pdf') return '📕';
+    if (ext === 'doc' || ext === 'docx' || ext === 'md' || ext === 'txt') return '📄';
+    if (ext === 'xls' || ext === 'xlsx' || ext === 'csv') return '📊';
+    if (['png','jpg','jpeg','webp','svg'].includes(ext)) return '🖼️';
+    return '📦';
+  }
+
+  function setPickedLocal(name, path, ico) {
+    draftScTarget = path;
+    draftScIcon = ico;
+    document.getElementById('scName').value = name;
+    document.getElementById('scPickedIco').textContent = ico;
+    document.getElementById('scPickedName').textContent = name;
+    document.getElementById('scPickedPath').textContent = path;
+    scPickerZone.style.display = 'none';
+    scPickedCard.style.display = 'flex';
+  }
+
+  function resetScDraft() {
+    draftScTarget = '';
+    draftScIcon = addScType === 'folder' ? '📁' : addScType === 'url' ? '🌐' : '📦';
+    document.getElementById('scName').value = '';
+    document.getElementById('scUrlInput').value = '';
+    scPickerZone.style.display = 'flex';
+    scPickedCard.style.display = 'none';
+    nativeFileInput.value = '';
+    nativeFolderInput.value = '';
+  }
+
+  function switchAddScType(type) {
+    addScType = type;
+    document.querySelectorAll('[data-addtype]').forEach(b => b.classList.toggle('active', b.dataset.addtype === type));
+    const localWrap = document.getElementById('scLocalPickerWrap');
+    const urlWrap = document.getElementById('scUrlWrap');
+    if (type === 'url') {
+      localWrap.style.display = 'none';
+      urlWrap.style.display = 'flex';
+      document.getElementById('scName').placeholder = '输入或根据网址自动生成名称';
+    } else {
+      localWrap.style.display = 'flex';
+      urlWrap.style.display = 'none';
+      document.getElementById('pickerZoneIco').textContent = type === 'folder' ? '📁' : '📦';
+      document.getElementById('pickerZoneTitle').textContent = type === 'folder' ? '点击弹出系统文件夹选择框' : '点击弹出系统文件选择框，或把文件拖入此处';
+      document.getElementById('pickerZoneSub').textContent = type === 'folder' ? '选择任意本地目录，一键直达文件资源管理器' : '支持 .exe / .lnk / 任意文档，自动提取名称与原生高清图标';
+      document.getElementById('triggerPickerBtn').textContent = type === 'folder' ? '浏览选择文件夹…' : '浏览选择应用 / 文件…';
+      document.getElementById('scPresetLabel').textContent = type === 'folder' ? '常用系统目录快选' : '常用系统应用快选';
+      document.getElementById('scName').placeholder = type === 'folder' ? '选择目录后自动填入名称' : '选择应用或文件后自动填入名称';
+      const presetsEl = document.getElementById('scQuickPresets');
+      presetsEl.innerHTML = localPresetCatalog[type].map((p, idx) => `<button type="button" class="preset-pill" data-lpreset="${idx}">${p.ico} ${p.name}</button>`).join('');
+      presetsEl.querySelectorAll('[data-lpreset]').forEach(btn => btn.addEventListener('click', () => {
+        const p = localPresetCatalog[type][Number(btn.dataset.lpreset)];
+        setPickedLocal(p.name, p.target, p.ico);
+      }));
+    }
+    resetScDraft();
+  }
+
+  async function triggerNativeDialog() {
+    if (addScType === 'folder') {
+      if (window.showDirectoryPicker) {
+        try {
+          const dir = await window.showDirectoryPicker();
+          setPickedLocal(dir.name, `本地目录 · ${dir.name}`, '📁');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      nativeFolderInput.click();
+    } else {
+      nativeFileInput.click();
+    }
+  }
+
+  document.querySelectorAll('[data-addtype]').forEach(b => b.addEventListener('click', () => switchAddScType(b.dataset.addtype)));
+  scPickerZone.addEventListener('click', () => triggerNativeDialog());
+  document.getElementById('rePickBtn').addEventListener('click', () => triggerNativeDialog());
+
+  scPickerZone.addEventListener('dragover', (e) => { e.preventDefault(); scPickerZone.classList.add('dragover'); });
+  scPickerZone.addEventListener('dragleave', () => scPickerZone.classList.remove('dragover'));
+  scPickerZone.addEventListener('drop', (e) => {
+    e.preventDefault(); scPickerZone.classList.remove('dragover');
+    const f = e.dataTransfer?.files?.[0];
+    if (!f) return;
+    const cleanName = f.name.replace(/\.(exe|lnk|bat|cmd)$/i, '');
+    setPickedLocal(cleanName, `已拖入 · ${f.name}`, addScType === 'folder' ? '📁' : guessIconForFile(f.name));
+  });
+
+  nativeFileInput.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const cleanName = f.name.replace(/\.(exe|lnk|bat|cmd)$/i, '');
+    setPickedLocal(cleanName, `已选择本地文件 · ${f.name}`, guessIconForFile(f.name));
+  });
+
+  nativeFolderInput.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const folderName = (f.webkitRelativePath || '').split('/')[0] || '已选目录';
+    setPickedLocal(folderName, `已选择本地目录 · ${folderName}`, '📁');
+  });
+
+  document.querySelectorAll('[data-urlpreset]').forEach(b => b.addEventListener('click', () => {
+    const [name, url, ico] = b.dataset.urlpreset.split('|');
+    document.getElementById('scUrlInput').value = url;
+    document.getElementById('scName').value = name;
+    draftScIcon = ico;
+  }));
+
+  document.getElementById('scUrlInput').addEventListener('input', (e) => {
+    const raw = e.target.value.trim();
+    if (!document.getElementById('scName').value.trim() && raw.includes('.')) {
+      try {
+        const host = new URL(raw.startsWith('http') ? raw : `https://${raw}`).hostname.replace(/^www\./, '');
+        document.getElementById('scName').value = host.split('.')[0];
+      } catch {}
+    }
+  });
+
+  document.getElementById('scAddBtn').addEventListener('click', () => { switchAddScType('app'); scSheet.classList.add('open'); });
+  document.getElementById('closeScSheet').addEventListener('click', () => scSheet.classList.remove('open'));
+  document.getElementById('cancelSc').addEventListener('click', () => scSheet.classList.remove('open'));
+
+  document.getElementById('saveSc').addEventListener('click', () => {
+    const name = document.getElementById('scName').value.trim();
+    const target = addScType === 'url' ? document.getElementById('scUrlInput').value.trim() : draftScTarget;
+    if (addScType !== 'url' && !target) { showToast('请先点击选择框挑选应用、文件或目录'); return; }
+    if (addScType === 'url' && !target) { showToast('请输入有效网页地址'); return; }
+    if (!name) { showToast('请填写显示名称'); return; }
+    shortcuts.push({
+      name,
+      icon: draftScIcon || (addScType === 'folder' ? '📁' : addScType === 'url' ? '🌐' : '📦'),
+      type: addScType,
+      target,
+      glow: 'rgba(56, 189, 248, 0.42)'
+    });
+    scSheet.classList.remove('open');
+    renderShortcuts();
+    showToast(`已添加快捷项「${name}」`);
+  });
+
+  // ====== Upgraded Focus Todo Stream ======
+  const prioBtn = document.getElementById('prioBtn');
+  prioBtn.addEventListener('click', () => {
+    prioIdx = (prioIdx + 1) % prios.length;
+    prioBtn.style.background = prioColors[prios[prioIdx]];
+  });
+
+  document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+    newPreset = b.dataset.preset;
+    document.querySelectorAll('[data-preset]').forEach(x => x.classList.toggle('active', x === b));
+  }));
+
+  const searchBtn = document.getElementById('toggleSearchBtn');
+  const searchInput = document.getElementById('todoSearchInput');
+  searchBtn.addEventListener('click', () => {
+    const open = searchInput.classList.toggle('open');
+    if (open) searchInput.focus(); else { searchInput.value = ''; searchQuery = ''; renderTodos(); }
+  });
+  searchInput.addEventListener('input', (e) => { searchQuery = e.target.value.trim().toLowerCase(); renderTodos(); });
+
+  const presetDayMap = { today: 26, tomorrow: 27, week: 29 };
+  const todoInput = document.getElementById('todoInput');
+  todoInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && todoInput.value.trim()) {
+      let raw = todoInput.value.trim();
+      let tag = '';
+      const m = raw.match(/#([^\s#]+)/);
+      if (m) { tag = m[1]; raw = raw.replace(m[0], '').trim(); }
+      const day = selectedDay || presetDayMap[newPreset];
+      todos.unshift({ id: Date.now(), text: raw || tag, tag, day, time: '', prio: prios[prioIdx], pinned: false, note: '', done: false });
+      todoInput.value = '';
+      renderTodos(); renderCal();
+    }
+  });
+
+  document.querySelectorAll('[data-tfilter]').forEach(b => b.addEventListener('click', () => {
+    todoFilter = b.dataset.tfilter;
+    document.querySelectorAll('[data-tfilter]').forEach(x => x.classList.toggle('active', x === b));
+    renderTodos();
+  }));
+
+  document.getElementById('clearDoneBtn').addEventListener('click', () => {
+    todos = todos.filter(t => !t.done);
+    renderTodos(); renderCal();
+    showToast('已清空全部已完成事项');
+  });
+
+  const todoSheet = document.getElementById('todoSheet');
+  document.getElementById('closeTodoSheet').addEventListener('click', () => todoSheet.classList.remove('open'));
+  document.getElementById('cancelEd').addEventListener('click', () => todoSheet.classList.remove('open'));
+  document.getElementById('saveEd').addEventListener('click', () => {
+    const it = todos.find(t => t.id === editingTodoId);
+    if (!it) return;
+    const v = document.getElementById('edTitle').value.trim();
+    if (v) it.text = v;
+    it.prio = document.getElementById('edPrio').value;
+    it.tag = document.getElementById('edTag').value.trim();
+    it.day = Math.max(1, Math.min(30, Number(document.getElementById('edDay').value) || 26));
+    it.time = document.getElementById('edTime').value.trim();
+    it.note = document.getElementById('edNote').value.trim();
+    todoSheet.classList.remove('open');
+    renderTodos(); renderCal();
+    showToast('待办详情已更新');
+  });
+
+  function formatDue(t) {
+    const dayLabel = t.day === 26 ? '今天' : t.day === 27 ? '明天' : t.day === 28 ? '后天' : `11/${t.day}`;
+    return t.time ? `${dayLabel} ${t.time}` : `11/${t.day} ${dayLabel === `11/${t.day}` ? '' : dayLabel}`.trim();
+  }
+
+  function renderTodos() {
+    const list = document.getElementById('todoList');
+    document.getElementById('todoFilterDayTag').textContent = selectedDay ? `· 11月${selectedDay}日` : '';
+    document.getElementById('clearDoneBtn').style.display = (todoFilter === 'done' && todos.some(t => t.done)) ? 'inline-block' : 'none';
+
+    // Today progress bar
+    const todayItems = todos.filter(t => t.day === 26);
+    const todayDone = todayItems.filter(t => t.done).length;
+    const pct = todayItems.length ? Math.round((todayDone / todayItems.length) * 100) : 0;
+    document.getElementById('progressFill').style.width = `${pct}%`;
+    document.getElementById('progressText').textContent = `${todayDone}/${todayItems.length}`;
+
+    let filtered = todos.filter(t => {
+      if (selectedDay && t.day !== selectedDay) return false;
+      if (todoFilter === 'done') return t.done;
+      if (t.done) return false;
+      if (todoFilter === 'today' && !selectedDay && t.day !== 26) return false;
+      if (todoFilter === 'high' && t.prio !== 'high') return false;
+      return true;
+    });
+
+    if (searchQuery) {
+      filtered = filtered.filter(t => t.text.toLowerCase().includes(searchQuery) || (t.tag || '').toLowerCase().includes(searchQuery));
+    }
+
+    // Sort: pinned first, then priority
+    const pRank = { high: 2, mid: 1, low: 0 };
+    filtered.sort((a, b) => (b.pinned - a.pinned) || (pRank[b.prio] - pRank[a.prio]));
+
+    if (!filtered.length) {
+      list.innerHTML = `<div style="text-align:center;padding:24px 0;font-size:12px;color:var(--text-muted);">当前视图暂无待办 ✨</div>`;
+    } else {
+      list.innerHTML = filtered.map(t => `
+        <div class="todo-row ${t.done ? 'done' : ''} ${t.pinned && !t.done ? 'pinned' : ''}">
+          <button class="todo-chk" style="--chk-c:${prioColors[t.prio]}" data-chk="${t.id}">
+            ${t.done ? '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
+          </button>
+          <div class="todo-main" data-ed="${t.id}" title="${t.note ? '备注：' + t.note : '点击编辑详情'}">
+            <span class="todo-txt">${t.text}</span>
+            ${t.tag ? `<span class="todo-tag">#${t.tag}</span>` : ''}
+            ${t.note ? `<span class="todo-note-dot" title="${t.note}">📝</span>` : ''}
+          </div>
+          <span class="todo-meta ${!t.done && t.day === 26 ? 'today' : ''}">${formatDue(t)}</span>
+          <div class="todo-row-actions">
+            ${!t.done ? `<button class="row-act-btn ${t.pinned ? 'starred' : ''}" data-pin="${t.id}" title="置顶星标">${t.pinned ? '★' : '☆'}</button>` : ''}
+            <button class="row-act-btn del" data-rm="${t.id}" title="删除">×</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('pillTodoCount').textContent = `${todos.filter(t => !t.done).length} 待办`;
+
+    list.querySelectorAll('[data-chk]').forEach(b => b.addEventListener('click', () => {
+      const it = todos.find(t => t.id === Number(b.dataset.chk));
+      if (it) { it.done = !it.done; renderTodos(); renderCal(); }
+    }));
+    list.querySelectorAll('[data-pin]').forEach(b => b.addEventListener('click', () => {
+      const it = todos.find(t => t.id === Number(b.dataset.pin));
+      if (it) { it.pinned = !it.pinned; renderTodos(); }
+    }));
+    list.querySelectorAll('[data-ed]').forEach(el => el.addEventListener('click', () => {
+      const it = todos.find(t => t.id === Number(el.dataset.ed));
+      if (!it) return;
+      editingTodoId = it.id;
+      document.getElementById('edTitle').value = it.text;
+      document.getElementById('edPrio').value = it.prio;
+      document.getElementById('edTag').value = it.tag || '';
+      document.getElementById('edDay').value = it.day;
+      document.getElementById('edTime').value = it.time || '';
+      document.getElementById('edNote').value = it.note || '';
+      todoSheet.classList.add('open');
+    }));
+    list.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
+      todos = todos.filter(t => t.id !== Number(b.dataset.rm));
+      renderTodos(); renderCal();
+    }));
+  }
+
+  // ====== Settings ======
+  const settingsSheet = document.getElementById('settingsSheet');
+  document.getElementById('btnOpenSettings').addEventListener('click', () => settingsSheet.classList.add('open'));
+  document.getElementById('closeSettings').addEventListener('click', () => settingsSheet.classList.remove('open'));
+  document.getElementById('swFx').addEventListener('click', (e) => {
+    fxEnabled = e.target.classList.toggle('on');
+    if (!fxEnabled) clearAllCanvases();
+    updateEngineState();
+  });
+  document.getElementById('fxIntensity').addEventListener('change', (e) => {
+    const map = { soft: [0.55, '柔和极简'], normal: [1.0, '标准氛围'], rich: [1.55, '沉浸浓郁'] };
+    fxMultiplier = map[e.target.value][0];
+    document.getElementById('fxLabel').textContent = map[e.target.value][1];
+    initParticles();
+  });
+  document.getElementById('opSlider').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    document.documentElement.style.setProperty('--panel-opacity', (v / 100).toFixed(2));
+    document.getElementById('opLabel').textContent = `${v}%`;
+  });
+  document.querySelectorAll('[data-sw-toast]').forEach(s => s.addEventListener('click', () => {
+    const on = s.classList.toggle('on');
+    showToast(`${s.dataset.swToast}已${on ? '开启' : '关闭'}`);
+  }));
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), shortcuts, todos }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'lumidesk-local-backup.json'; a.click();
+    URL.revokeObjectURL(url);
+    showToast('已导出本地 JSON 备份');
+  });
+
+  // ====== 60fps Dynamic Weather Micro-Landscape Engine (Canvas 2D) ======
+  const stageCanvas = document.getElementById('stageCanvas');
+  const stageCtx = stageCanvas.getContext('2d');
+  const bleedCanvas = document.getElementById('bleedCanvas');
+  const bleedCtx = bleedCanvas.getContext('2d');
+  const pillCanvas = document.getElementById('pillCanvas');
+  const pillCtx = pillCanvas.getContext('2d');
+
+  let particles = [], glassDrops = [], ripples = [], bleedParticles = [], meteors = [], clouds = [];
+  let lightningAlpha = 0, nextLightning = 140, rafId = null, tFrame = 0;
+
+  function resizeCanvases() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const sr = stageCanvas.parentElement.getBoundingClientRect();
+    stageCanvas.width = Math.max(1, sr.width) * dpr;
+    stageCanvas.height = Math.max(1, sr.height) * dpr;
+    stageCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const br = bleedCanvas.parentElement.getBoundingClientRect();
+    bleedCanvas.width = Math.max(1, br.width) * dpr;
+    bleedCanvas.height = Math.max(1, br.height) * dpr;
+    bleedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    pillCanvas.width = 240 * dpr;
+    pillCanvas.height = 38 * dpr;
+    pillCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function clearAllCanvases() {
+    stageCtx.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+    bleedCtx.clearRect(0, 0, bleedCanvas.width, bleedCanvas.height);
+    pillCtx.clearRect(0, 0, pillCanvas.width, pillCanvas.height);
+  }
+
+  function initParticles() {
+    resizeCanvases();
+    const w = stageCanvas.parentElement.clientWidth || 306;
+    const h = stageCanvas.parentElement.clientHeight || 520;
+    const bw = bleedCanvas.parentElement.clientWidth || 900;
+    const bh = bleedCanvas.parentElement.clientHeight || 548;
+
+    particles = []; glassDrops = []; ripples = []; bleedParticles = []; meteors = []; clouds = [];
+    lightningAlpha = 0;
+
+    if (currentWeather === 'rain' || currentWeather === 'storm') {
+      const count = Math.round((currentWeather === 'storm' ? 95 : 64) * fxMultiplier);
+      for (let i = 0; i < count; i++) {
+        const depth = Math.random();
+        particles.push({
+          x: Math.random() * (w + 60) - 30, y: Math.random() * h,
+          len: 10 + depth * (currentWeather === 'storm' ? 20 : 14),
+          vy: 5.5 + depth * (currentWeather === 'storm' ? 8.5 : 5.5),
+          vx: currentWeather === 'storm' ? -2.6 - depth * 1.4 : -1.1 - depth * 0.6,
+          alpha: 0.16 + depth * 0.42, width: 0.7 + depth * 0.8
+        });
+      }
+      for (let i = 0; i < Math.round(14 * fxMultiplier); i++) {
+        glassDrops.push({ x: 16 + Math.random() * (w - 32), y: Math.random() * h, r: 1.5 + Math.random() * 2.4, vy: 0.12 + Math.random() * 0.35, alpha: 0.16 + Math.random() * 0.25 });
+      }
+      for (let i = 0; i < Math.round(22 * fxMultiplier); i++) {
+        bleedParticles.push({ x: Math.random() * bw, y: Math.random() * bh, len: 10 + Math.random() * 12, vy: 5 + Math.random() * 4, vx: -1.2, alpha: 0.12 + Math.random() * 0.14 });
+      }
+    } else if (currentWeather === 'snow') {
+      for (let i = 0; i < Math.round(70 * fxMultiplier); i++) {
+        const depth = Math.random();
+        particles.push({
+          x: Math.random() * w, y: Math.random() * h,
+          r: 1.0 + depth * 3.2, vy: 0.45 + depth * 1.15,
+          drift: Math.random() * 6.28, driftSpeed: 0.012 + Math.random() * 0.018,
+          alpha: 0.24 + depth * 0.62
+        });
+      }
+      for (let i = 0; i < Math.round(28 * fxMultiplier); i++) {
+        bleedParticles.push({ x: Math.random() * bw, y: Math.random() * bh, r: 1 + Math.random() * 2.2, vy: 0.35 + Math.random() * 0.7, drift: Math.random() * 6.28, alpha: 0.18 + Math.random() * 0.30 });
+      }
+    } else if (currentWeather === 'sunny') {
+      // Soft wispy sunlit clouds + subtle sunlit dust bokeh
+      clouds = [
+        { x: w * 0.2, y: h * 0.26, rx: 115, ry: 28, vx: 0.14, alpha: 0.13 },
+        { x: w * 0.78, y: h * 0.40, rx: 95, ry: 22, vx: 0.09, alpha: 0.10 },
+        { x: w * 0.45, y: h * 0.18, rx: 80, ry: 18, vx: 0.18, alpha: 0.09 }
+      ];
+      for (let i = 0; i < Math.round(24 * fxMultiplier); i++) {
+        particles.push({
+          x: Math.random() * w, y: Math.random() * (h * 0.75),
+          r: 0.9 + Math.random() * 2.0,
+          vx: 0.06 + Math.random() * 0.12, vy: -0.08 - Math.random() * 0.14,
+          phase: Math.random() * 6.28, alpha: 0.16 + Math.random() * 0.34
+        });
+      }
+    } else if (currentWeather === 'mist') {
+      for (let i = 0; i < 6; i++) {
+        particles.push({ x: Math.random() * w, y: 65 + i * 74, r: 95 + Math.random() * 75, vx: (i % 2 === 0 ? 1 : -1) * (0.16 + Math.random() * 0.18), alpha: 0.08 + Math.random() * 0.07 });
+      }
+    } else if (currentWeather === 'starry') {
+      for (let i = 0; i < Math.round(78 * fxMultiplier); i++) {
+        particles.push({ x: Math.random() * w, y: Math.random() * (h * 0.76), r: 0.5 + Math.random() * 1.4, phase: Math.random() * 6.28, speed: 0.018 + Math.random() * 0.032, baseAlpha: 0.25 + Math.random() * 0.65 });
+      }
+      for (let i = 0; i < 24; i++) {
+        bleedParticles.push({ x: Math.random() * bw, y: Math.random() * bh, r: 0.6 + Math.random() * 1.0, phase: Math.random() * 6.28 });
+      }
+    }
+  }
+
+  function drawStageFrame() {
+    const w = stageCanvas.parentElement.clientWidth || 306;
+    const h = stageCanvas.parentElement.clientHeight || 520;
+    const bw = bleedCanvas.parentElement.clientWidth || 900;
+    const bh = bleedCanvas.parentElement.clientHeight || 548;
+
+    stageCtx.clearRect(0, 0, w, h);
+    bleedCtx.clearRect(0, 0, bw, bh);
+    pillCtx.clearRect(0, 0, 240, 38);
+    tFrame += 1;
+
+    if (currentWeather === 'rain' || currentWeather === 'storm') {
+      if (currentWeather === 'storm') {
+        nextLightning--;
+        if (nextLightning <= 0) { lightningAlpha = 0.28 + Math.random() * 0.22; nextLightning = 130 + Math.floor(Math.random() * 200); }
+        if (lightningAlpha > 0.005) {
+          const lg = stageCtx.createRadialGradient(w * 0.72, h * 0.14, 10, w * 0.72, h * 0.14, w * 0.9);
+          lg.addColorStop(0, `rgba(216, 226, 255, ${lightningAlpha})`);
+          lg.addColorStop(1, 'rgba(216, 226, 255, 0)');
+          stageCtx.fillStyle = lg; stageCtx.fillRect(0, 0, w, h);
+          lightningAlpha *= 0.88;
+        }
+      }
+      stageCtx.lineCap = 'round';
+      for (const p of particles) {
+        p.x += p.vx; p.y += p.vy;
+        if (p.y > h) {
+          if (Math.random() < 0.24 && ripples.length < 18) ripples.push({ x: p.x, y: h - 4 - Math.random() * 10, r: 1, maxR: 7 + Math.random() * 9, alpha: 0.36 });
+          p.y = -p.len; p.x = Math.random() * (w + 60) - 10;
+        }
+        stageCtx.strokeStyle = `rgba(186, 230, 253, ${p.alpha})`; stageCtx.lineWidth = p.width;
+        stageCtx.beginPath(); stageCtx.moveTo(p.x, p.y); stageCtx.lineTo(p.x + p.vx * 1.4, p.y + p.len); stageCtx.stroke();
+      }
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i]; rp.r += 0.35; rp.alpha *= 0.92;
+        stageCtx.strokeStyle = `rgba(186, 230, 253, ${rp.alpha})`; stageCtx.lineWidth = 0.8;
+        stageCtx.beginPath(); stageCtx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.32, 0, 0, Math.PI * 2); stageCtx.stroke();
+        if (rp.alpha < 0.02 || rp.r > rp.maxR) ripples.splice(i, 1);
+      }
+      for (const d of glassDrops) {
+        d.y += d.vy; if (d.y > h + 8) { d.y = -6; d.x = 16 + Math.random() * (w - 32); }
+        stageCtx.fillStyle = `rgba(224, 242, 254, ${d.alpha})`;
+        stageCtx.beginPath(); stageCtx.arc(d.x, d.y, d.r, 0, Math.PI * 2); stageCtx.fill();
+      }
+      bleedCtx.strokeStyle = 'rgba(186, 230, 253, 0.14)'; bleedCtx.lineWidth = 0.8;
+      for (const b of bleedParticles) {
+        b.x += b.vx; b.y += b.vy; if (b.y > bh) { b.y = -14; b.x = Math.random() * bw; }
+        bleedCtx.beginPath(); bleedCtx.moveTo(b.x, b.y); bleedCtx.lineTo(b.x - 2, b.y + b.len); bleedCtx.stroke();
+      }
+      pillCtx.strokeStyle = 'rgba(125, 211, 252, 0.38)'; pillCtx.lineWidth = 1;
+      for (let i = 0; i < 12; i++) {
+        const px = ((i * 23 + tFrame * 1.1) % 250) - 10; const py = (i * 11 + tFrame * 2.8) % 44;
+        pillCtx.beginPath(); pillCtx.moveTo(px, py); pillCtx.lineTo(px - 2, py + 7); pillCtx.stroke();
+      }
+    } else if (currentWeather === 'snow') {
+      for (const p of particles) {
+        p.drift += p.driftSpeed; p.x += Math.sin(p.drift) * 0.48; p.y += p.vy;
+        if (p.y > h + 6) { p.y = -6; p.x = Math.random() * w; }
+        const g = stageCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 1.6);
+        g.addColorStop(0, `rgba(255, 255, 255, ${p.alpha})`); g.addColorStop(1, 'rgba(224, 242, 254, 0)');
+        stageCtx.fillStyle = g; stageCtx.beginPath(); stageCtx.arc(p.x, p.y, p.r * 1.6, 0, Math.PI * 2); stageCtx.fill();
+      }
+      for (const b of bleedParticles) {
+        b.drift += 0.015; b.x += Math.sin(b.drift) * 0.35; b.y += b.vy;
+        if (b.y > bh) { b.y = -6; b.x = Math.random() * bw; }
+        bleedCtx.fillStyle = `rgba(255, 255, 255, ${b.alpha})`;
+        bleedCtx.beginPath(); bleedCtx.arc(b.x, b.y, b.r, 0, Math.PI * 2); bleedCtx.fill();
+      }
+      pillCtx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      for (let i = 0; i < 14; i++) {
+        const px = (i * 19 + Math.sin(tFrame * 0.03 + i) * 6 + 240) % 240; const py = (i * 9 + tFrame * 0.55) % 40;
+        pillCtx.beginPath(); pillCtx.arc(px, py, 1.3, 0, Math.PI * 2); pillCtx.fill();
+      }
+    } else if (currentWeather === 'sunny') {
+      // Redesigned Clear Sky Sun: Soft Solar Corona + Subtle Optical Lens Bokeh + Wispy High Clouds (Zero harsh bars!)
+      const sx = w * 0.84;
+      const sy = h * 0.14;
+      const pulse = 1 + Math.sin(tFrame * 0.018) * 0.05;
+
+      // Outer atmospheric solar scatter
+      const scatter = stageCtx.createRadialGradient(sx, sy, 8, sx, sy, w * 0.92 * pulse);
+      scatter.addColorStop(0, 'rgba(255, 252, 232, 0.82)');
+      scatter.addColorStop(0.14, 'rgba(255, 234, 175, 0.48)');
+      scatter.addColorStop(0.36, 'rgba(186, 230, 255, 0.20)');
+      scatter.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      stageCtx.fillStyle = scatter;
+      stageCtx.fillRect(0, 0, w, h);
+
+      // Luminous soft sun core
+      const core = stageCtx.createRadialGradient(sx, sy, 0, sx, sy, 34 * pulse);
+      core.addColorStop(0, 'rgba(255, 255, 250, 0.96)');
+      core.addColorStop(0.45, 'rgba(254, 240, 195, 0.62)');
+      core.addColorStop(1, 'rgba(254, 240, 195, 0)');
+      stageCtx.fillStyle = core;
+      stageCtx.beginPath(); stageCtx.arc(sx, sy, 34 * pulse, 0, Math.PI * 2); stageCtx.fill();
+
+      // Delicate optical lens bokeh along diagonal axis
+      const drift = Math.sin(tFrame * 0.012) * 5;
+      const flares = [
+        { t: 0.34, r: 22, a: 0.11, col: '255, 244, 214' },
+        { t: 0.56, r: 12, a: 0.14, col: '214, 240, 255' },
+        { t: 0.74, r: 30, a: 0.08, col: '255, 232, 186' }
+      ];
+      for (const f of flares) {
+        const fx = sx - w * 0.62 * f.t + drift * f.t;
+        const fy = sy + h * 0.48 * f.t + drift * 0.5;
+        const fg = stageCtx.createRadialGradient(fx, fy, 0, fx, fy, f.r);
+        fg.addColorStop(0, `rgba(${f.col}, ${f.a})`);
+        fg.addColorStop(0.75, `rgba(${f.col}, ${f.a * 0.45})`);
+        fg.addColorStop(1, `rgba(${f.col}, 0)`);
+        stageCtx.fillStyle = fg;
+        stageCtx.beginPath(); stageCtx.arc(fx, fy, f.r, 0, Math.PI * 2); stageCtx.fill();
+      }
+
+      // Soft translucent wispy cirrus clouds slowly drifting
+      for (const c of clouds) {
+        c.x += c.vx;
+        if (c.x - c.rx > w + 20) c.x = -c.rx - 10;
+        const cg = stageCtx.createRadialGradient(c.x, c.y, 6, c.x, c.y, c.rx);
+        cg.addColorStop(0, `rgba(255, 255, 255, ${c.alpha})`);
+        cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        stageCtx.fillStyle = cg;
+        stageCtx.beginPath(); stageCtx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2); stageCtx.fill();
+      }
+
+      // Gentle sunlit shimmering motes
+      for (const p of particles) {
+        p.x += p.vx; p.y += p.vy; p.phase += 0.025;
+        if (p.y < -8) { p.y = h * 0.75; p.x = Math.random() * w; }
+        if (p.x > w + 8) p.x = -6;
+        const a = p.alpha * (0.45 + 0.55 * Math.sin(p.phase));
+        stageCtx.fillStyle = `rgba(255, 251, 235, ${a})`;
+        stageCtx.beginPath(); stageCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2); stageCtx.fill();
+      }
+
+      // Mini warm sun glow on Ambient Pill
+      const pg = pillCtx.createRadialGradient(24, 19, 2, 24, 19, 34);
+      pg.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+      pg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      pillCtx.fillStyle = pg; pillCtx.fillRect(0, 0, 80, 38);
+    } else if (currentWeather === 'mist') {
+      for (const p of particles) {
+        p.x += p.vx;
+        if (p.x > w + p.r) p.x = -p.r;
+        if (p.x < -p.r) p.x = w + p.r;
+        const g = stageCtx.createRadialGradient(p.x, p.y, 10, p.x, p.y, p.r);
+        g.addColorStop(0, `rgba(215, 238, 232, ${p.alpha * 1.7})`); g.addColorStop(1, 'rgba(215, 238, 232, 0)');
+        stageCtx.fillStyle = g; stageCtx.beginPath(); stageCtx.ellipse(p.x, p.y, p.r * 1.35, p.r * 0.65, 0, 0, Math.PI * 2); stageCtx.fill();
+      }
+    } else if (currentWeather === 'starry') {
+      for (const p of particles) {
+        p.phase += p.speed;
+        const a = p.baseAlpha * (0.4 + 0.6 * Math.sin(p.phase));
+        stageCtx.fillStyle = `rgba(235, 240, 255, ${a})`;
+        stageCtx.beginPath(); stageCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2); stageCtx.fill();
+      }
+      if (Math.random() < 0.012 && meteors.length < 2) {
+        meteors.push({ x: w * (0.35 + Math.random() * 0.6), y: 20 + Math.random() * 90, vx: -5.4, vy: 2.9, life: 1.0 });
+      }
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i]; m.x += m.vx; m.y += m.vy; m.life -= 0.028;
+        const g = stageCtx.createLinearGradient(m.x, m.y, m.x - m.vx * 8, m.y - m.vy * 8);
+        g.addColorStop(0, `rgba(255, 255, 255, ${m.life})`); g.addColorStop(1, 'rgba(196, 181, 253, 0)');
+        stageCtx.strokeStyle = g; stageCtx.lineWidth = 1.6;
+        stageCtx.beginPath(); stageCtx.moveTo(m.x, m.y); stageCtx.lineTo(m.x - m.vx * 8, m.y - m.vy * 8); stageCtx.stroke();
+        if (m.life <= 0) meteors.splice(i, 1);
+      }
+      for (const b of bleedParticles) {
+        b.phase += 0.02;
+        bleedCtx.fillStyle = `rgba(226, 232, 255, ${0.14 + 0.16 * Math.sin(b.phase)})`;
+        bleedCtx.beginPath(); bleedCtx.arc(b.x, b.y, b.r, 0, Math.PI * 2); bleedCtx.fill();
+      }
+    }
+  }
+
+  function startWeatherLoop() {
+    function loop() { drawStageFrame(); rafId = requestAnimationFrame(loop); }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', () => { resizeCanvases(); initParticles(); });
+
+  // ====== Boot ======
+  applyAppearance('dark');
+  applyWeather('sunny');
+  renderCal();
+  renderShortcuts();
+  renderTodos();
+  updateEngineState();
+</script>
+</body>
+</html>

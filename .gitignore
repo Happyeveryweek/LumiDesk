@@ -1,72 +1,41 @@
-## Build results
-[Dd]ebug/
-[Rr]elease/
-x64/
-x86/
-bld/
-[Bb]in/
-[Oo]bj/
-[Ll]og/
-[Ll]ogs/
+# Dependencies
+node_modules/
+.pnpm-store/
+.toolchain/
 
-## Visual Studio
-.vs/
-*.suo
-*.user
-*.userosscache
-*.sln.docstates
-*.userprefs
+# Frontend build output
+dist/
+dist-ssr/
+*.local
 
-## Build artifacts
-artifacts/
-publish/
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
+src-tauri/WixTools/
+*.pdb
 
-## Installer output
-installer/
-
-## NuGet
-**/packages/*
-*.nupkg
-**/[Pp]ackages/**
-
-## .NET
-project.lock.json
-project.fragment.lock.json
-artifacts/
-
-## WPF temporary files
-*_wpftmp/
-
-## User-specific files
-*.rsuser
-*.suo
-*.user
-*.userosscache
-*.sln.docstates
-
-## Windows
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-$RECYCLE.BIN/
-
-## AI / IDE tool configs (personal, not project code)
-.copilot/
-.cursorrules
-.kiro/
-.trae/
-.vscode/
-
-## Environment / secrets
+# Environment & secrets
 .env
 .env.*
-*.secret
-secrets.json
-appsettings.Development.json
+!.env.example
 
-## OS generated files
+# Local runtime data & logs
+*.db
+*.db-shm
+*.db-wal
+*.log
+logs/
+
+# OS & Editor files
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# AI local configs
+.claude/
+.cursor/
+.codex/

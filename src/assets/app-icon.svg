@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="ldBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#20314B"/>
+      <stop offset="55%" stop-color="#142034"/>
+      <stop offset="100%" stop-color="#0C1422"/>
+    </linearGradient>
+    <linearGradient id="ldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9BE0FF" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#456C91" stop-opacity="0.62"/>
+    </linearGradient>
+    <linearGradient id="ldDock" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#86E8FF"/>
+      <stop offset="50%" stop-color="#3BB8F7"/>
+      <stop offset="100%" stop-color="#1778C4"/>
+    </linearGradient>
+    <radialGradient id="ldSun" cx="34%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#FFF4C4"/>
+      <stop offset="52%" stop-color="#F7BC4A"/>
+      <stop offset="100%" stop-color="#E4881A"/>
+    </radialGradient>
+  </defs>
+  <!-- 平面 1：深曜石圆角桌面底座（80% 光学安全框，双背景高对比外亮边） -->
+  <rect x="26" y="26" width="204" height="204" rx="48" fill="url(#ldBase)" stroke="url(#ldRim)" stroke-width="5.5"/>
+  <!-- 平面 2：左侧暖阳氛围球与轻盈桌面 horizon -->
+  <circle cx="88" cy="100" r="31" fill="url(#ldSun)"/>
+  <rect x="54" y="156" width="66" height="18" rx="9" fill="#9BB6D4" fill-opacity="0.48"/>
+  <!-- 平面 3：右侧悬浮流光玻璃侧栏（直接映射 LumiDesk 2.0 右侧贴边形态） -->
+  <rect x="138" y="46" width="72" height="164" rx="26" fill="url(#ldDock)" stroke="#E3F8FF" stroke-opacity="0.78" stroke-width="3.5"/>
+  <rect x="155" y="72" width="38" height="14" rx="7" fill="#FFFFFF" fill-opacity="0.92"/>
+  <rect x="155" y="102" width="26" height="14" rx="7" fill="#FFFFFF" fill-opacity="0.58"/>
+</svg>
