@@ -42,7 +42,7 @@ export default function MainView() {
   const todos = useTodos(s => s.items)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const [filter, setFilter] = useState<TodoFilter>('today')
+  const [filter, setFilter] = useState<TodoFilter>('pending')
   const [focusTodo, setFocusTodo] = useState(0)
   const [holidays, setHolidays] = useState(builtInHolidays)
   const [dragOver, setDragOver] = useState(false)

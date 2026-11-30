@@ -60,6 +60,7 @@
 ---
 
 ## 最近验证
+- `2026-11-30 09:12` 发布 `2.0.1` 小版本：将「极速待办流」更名为「待办事项」，新增 `未办` 筛选页签（`未办 / 今日 / 全部 / 高优 / 已办`）并设为默认视图，调整 `全部` 展示含已完成的全部待办；前端类型检查（`npm run typecheck`）、7 组 20 项单测（`npm test`）与 `x86_64-pc-windows-msvc` NSIS 安装包（`LumiDesk 2.0_2.0.1_x64-setup.exe`，4.03 MiB，SHA-256 `E04500D41F7314D66CCFFB319F2B542EEF163E2A8E94345A0B1AC8906DAA60D0`）构建通过。
 - `2026-11-27 21:52` 补齐开源文档体系（[README.md](README.md)、[guides/INSTALL.md](guides/INSTALL.md)、[guides/USAGE.md](guides/USAGE.md)）与 4 组实机渲染高分效果图（`assets/*.png`）；同步修复 `frost-light`/`abyss-teal`/`graphite-amber` 亚克力底色变量继承 Bug 与设置页分段按钮换行问题；前端 17 项单测与最终 x64 NSIS 安装包（4.03 MiB）全部通过。
 - `2026-11-27 13:09` 实测定位并根治桌面快捷方式拖不进去的 WebView2 + `wry` 底层 Bug（WebView2 导航切换渲染器后重建 `Chrome_RenderWidgetHostHWND` 导致 `wry` 仅初始化一次的 OLE 拖放目标失效）：新增 `window/drop_target.rs` 监听 `NavigationCompleted` 并在展开/打开添加抽屉时自动向所有未注册子窗口补注 `IDropTarget`；本机实机探针验证 6 / 6 子窗口（含重建后的 `Chrome_RenderWidgetHostHWND` 与 `Chrome_WidgetWin_1`）`OleDropTargetInterface` 全为有效；前端 17 项单测、Rust 零警告与 19 项单测、x64 NSIS 安装包（4.03 MiB）全部通过。
 - `2026-11-27 09:43` 实现 Fluent Win11 风格全局圆角毛玻璃悬浮提示层（`TooltipLayer`），全面替换原生简陋 `title` 气泡，并补齐待办完成勾选、星标置顶（附用途说明）、删除、搜索、关闭抽屉及顶栏/精简小窗全部按钮的悬停提示；前端类型检查、17 项单测与 x64 NSIS 安装包（4.02 MiB）全部通过。

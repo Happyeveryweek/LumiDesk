@@ -51,7 +51,7 @@ export function TodoStreamCard({ now, filter, selected, focus, onFilter, onEdit 
   return <section className="todo-section" aria-labelledby="todo-heading">
     <header className="section-head">
       <div className="section-title-group">
-        <h2 className="section-title" id="todo-heading">极速待办流</h2>
+        <h2 className="section-title" id="todo-heading">待办事项</h2>
         {selected && <span className="badge accent">{dateLabel(selected)}</span>}
         <button className="mini-action-btn" type="button" data-tip={searching ? '收起搜索' : '搜索待办'}
           aria-label={searching ? '收起待办搜索' : '搜索待办'}
