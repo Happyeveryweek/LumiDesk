@@ -60,6 +60,7 @@
 ---
 
 ## 最近验证
+- `2026-12-02 16:37` 完成 `2.0.2` 圆角弹层修复及 Windows x64 NSIS 打包。偏好设置、选城及待办编辑使用统一圆角样式，日期和时间保留键盘直接输入。前端类型检查、9 组 24 项测试及生产构建通过。在 Windows Edge 中验证四套主题、窄侧栏弹层翻转与长列表滚动，通过隔离 IPC 数据验证选城、键盘取消以及待办保存与失败反馈。安装包通过版本、内部 x64 程序和归档完整性检查。
 - `2026-11-30 09:12` 发布 `2.0.1` 小版本：将「极速待办流」更名为「待办事项」，新增 `未办` 筛选页签（`未办 / 今日 / 全部 / 高优 / 已办`）并设为默认视图，调整 `全部` 展示含已完成的全部待办；前端类型检查（`npm run typecheck`）、7 组 20 项单测（`npm test`）与 `x86_64-pc-windows-msvc` NSIS 安装包（`LumiDesk 2.0_2.0.1_x64-setup.exe`，4.03 MiB，SHA-256 `E04500D41F7314D66CCFFB319F2B542EEF163E2A8E94345A0B1AC8906DAA60D0`）构建通过。
 - `2026-11-27 21:52` 补齐开源文档体系（[README.md](README.md)、[guides/INSTALL.md](guides/INSTALL.md)、[guides/USAGE.md](guides/USAGE.md)）与 4 组实机渲染高分效果图（`assets/*.png`）；同步修复 `frost-light`/`abyss-teal`/`graphite-amber` 亚克力底色变量继承 Bug 与设置页分段按钮换行问题；前端 17 项单测与最终 x64 NSIS 安装包（4.03 MiB）全部通过。
 - `2026-11-27 13:09` 实测定位并根治桌面快捷方式拖不进去的 WebView2 + `wry` 底层 Bug（WebView2 导航切换渲染器后重建 `Chrome_RenderWidgetHostHWND` 导致 `wry` 仅初始化一次的 OLE 拖放目标失效）：新增 `window/drop_target.rs` 监听 `NavigationCompleted` 并在展开/打开添加抽屉时自动向所有未注册子窗口补注 `IDropTarget`；本机实机探针验证 6 / 6 子窗口（含重建后的 `Chrome_RenderWidgetHostHWND` 与 `Chrome_WidgetWin_1`）`OleDropTargetInterface` 全为有效；前端 17 项单测、Rust 零警告与 19 项单测、x64 NSIS 安装包（4.03 MiB）全部通过。
@@ -80,7 +81,7 @@
 
 ## 第 7 节验收记录
 
-2026-11-27 21:52 生成的安装包位于 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/LumiDesk 2.0_2.0.0_x64-setup.exe`，大小 4,224,536 字节（4.03 MiB）。SHA-256 为 `502E067369E758DC3334FEDB7834806AD1DC1A5CD4635365DECCC7754D23598D`。生成的 NSIS 脚本指定 x64 并使用新版 `icons/installer.ico`。安装包默认安装到 `%LOCALAPPDATA%\LumiDesk 2.0`，业务数据位于 `%LOCALAPPDATA%\LumiDesk`。
+2026-12-02 16:36 生成的 Windows x64 NSIS 安装包位于 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/LumiDesk 2.0_2.0.2_x64-setup.exe`，大小 4,228,071 字节（4.03 MiB）。SHA-256 为 `5BE97ACD8E364DEBCE16A5D1878D797B91E087229C05DD0F70348B60E9CE7FD3`。默认安装目录为 `%LOCALAPPDATA%\LumiDesk 2.0`，业务数据位于 `%LOCALAPPDATA%\LumiDesk`。
 
 | 指标 | 16:44 版 Release 性能实测（早于本次右侧栏重构） |
 | --- | --- |
@@ -88,7 +89,7 @@
 | 隐藏 CPU 0% | 隐藏 Canvas 均为 0 fps。关闭调试端口后，对主进程和 WebView2 进程组的两次约 9 秒采样为 0.115% / 0.083%（全机 CPU 归一化） |
 | 进程内存 <= 65 MB | 隐身态会话只有一个 WebView 窗口。无调试端口的同组样本，主进程和 WebView2 私有工作集合计为 14.8 / 37.2 MiB，工作集合计（含共享页）为 57.8 / 108.7 MiB。含共享页口径仍有超标 |
 | 可见 Canvas 60 fps | 默认目录及缓存场景为 59.8–60.8 fps。隔离旧库场景的一次 1 秒采样为 22.8 fps |
-| NSIS <= 12 MB | 21:52 版为 4.03 MiB，达标 |
+| NSIS <= 12 MB | 2.0.2 为 4.03 MiB，达标 |
 
 | 真机项 | 状态 |
 | --- | --- |

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { LocateFixed, Search } from 'lucide-react'
+import { SelectField } from '../../components/SelectField'
 import { allProvinces, citiesInProvince, offlineCities, placesInCity, siblingDistricts } from '../../data/cities'
 import type { CityLocation } from '../../services/configService'
 import { autoLocateCity, searchCities, setManualCity } from '../../services/weatherService'
@@ -107,16 +108,13 @@ export function CityPickerSheet({ onClose }: { onClose: () => void }) {
     {!keyword && <div className="field">
       按省 / 市浏览区县
       <div className="region-filters">
-        <select aria-label="选择省份" value={selectedProvince} onChange={e => {
-          const nextProv = e.target.value
-          setSelectedProvince(nextProv)
-          setSelectedCity(citiesInProvince(nextProv)[0] ?? '')
-        }}>
-          {provinces.map(province => <option value={province} key={province}>{province}</option>)}
-        </select>
-        <select aria-label="选择城市" value={selectedCity} onChange={e => setSelectedCity(e.target.value)}>
-          {provinceCities.map(item => <option value={item} key={item}>{item}</option>)}
-        </select>
+        <SelectField label="选择省份" value={selectedProvince}
+          options={provinces.map(value => ({ value, label: value }))} onChange={province => {
+            setSelectedProvince(province)
+            setSelectedCity(citiesInProvince(province)[0] ?? '')
+          }} />
+        <SelectField label="选择城市" value={selectedCity}
+          options={provinceCities.map(value => ({ value, label: value }))} onChange={setSelectedCity} />
       </div>
     </div>}
     {error && <p className="form-error" role="alert">{error}</p>}

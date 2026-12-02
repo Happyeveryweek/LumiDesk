@@ -98,5 +98,4 @@ Pop-Location
 corepack pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
 ```
 
-打包完成后，安装包位于：
-`src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/LumiDesk 2.0_2.0.0_x64-setup.exe`
+打包完成后，安装包位于 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`，文件名包含本次构建的版本号（如 `LumiDesk 2.0_2.0.2_x64-setup.exe`）。

@@ -631,6 +631,71 @@ select {
   border-radius: var(--radius-control); padding: 5px 8px; font-size: 12px;
 }
 option { background: var(--surface-mica); color: var(--text-primary); }
+.select-field {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0;
+  padding: 5px 8px; text-align: left; font-size: 12px; color: var(--text-primary);
+  border: 1px solid var(--border-outer); border-radius: var(--radius-control); background: var(--surface-input);
+}
+.select-field span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-field svg { flex: none; }
+.select-field:disabled { opacity: .5; }
+.select-field[aria-expanded="true"] { border-color: var(--accent); }
+.field .select-field { padding: 7px 10px; font-size: 12.5px; }
+.field-popup {
+  --popup-gap: 4px;
+  --popup-viewport-inset: 8px;
+  position: absolute; z-index: 1; width: max-content; max-height: var(--popup-available-height, 260px);
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: var(--radius-card); border: 1px solid var(--border-tooltip);
+  background: var(--surface-tooltip); box-shadow: var(--shadow-tooltip);
+  color: var(--text-primary); font-size: 12px;
+}
+.field-popup-list {
+  --popup-height-limit: 260px;
+  max-height: min(var(--popup-height-limit), var(--popup-available-height, var(--popup-height-limit)));
+}
+.field-popup-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 4px; }
+.field-popup-detail .field-popup-scroll { padding: 8px; }
+.field-popup-list .field-popup-scroll { scroll-padding-block: 4px; }
+.popup-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 28px; padding: 4px 8px; border: 1px solid transparent;
+  border-radius: var(--radius-control); cursor: pointer;
+}
+.popup-option + .popup-option { margin-top: 2px; }
+.popup-option span { overflow-wrap: anywhere; }
+.popup-option svg { flex: none; }
+.popup-option:hover, .popup-option[data-active="true"], .popup-option:has(:focus-visible) {
+  background: var(--surface-hover); border-color: var(--border-strong);
+}
+.popup-option[aria-selected="true"], .popup-option[aria-pressed="true"], .popup-option:has(:checked) {
+  background: var(--accent-soft); color: var(--accent-soft-text);
+}
+.popup-option[aria-current="date"] { border-color: var(--accent-border); }
+.schedule-control {
+  display: flex; align-items: stretch; min-width: 0;
+  border: 1px solid var(--border-outer); border-radius: var(--radius-control); background: var(--surface-input);
+}
+.schedule-control:focus-within { border-color: var(--accent); }
+.field .schedule-control input { flex: 1; width: 0; border: 0; background: transparent; box-shadow: none; }
+.schedule-control input::-webkit-calendar-picker-indicator { display: none; }
+.schedule-picker-button {
+  display: grid; place-items: center; flex: none; padding: 0 8px;
+  border-radius: var(--radius-control); color: var(--text-secondary);
+}
+.schedule-picker-button:hover, .schedule-picker-button[aria-expanded="true"] {
+  background: var(--surface-hover); color: var(--text-primary);
+}
+.date-options-header, .popup-actions { display: flex; align-items: center; gap: 4px; }
+.date-options-header { justify-content: space-between; font-weight: 600; }
+.date-options-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin: 6px 0; }
+.date-options-grid > span { text-align: center; color: var(--text-muted); }
+.date-options-grid .popup-option { justify-content: center; min-width: 25px; padding: 2px; margin: 0; }
+.popup-actions { justify-content: space-between; padding-top: 4px; }
+.time-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 120px; }
+.time-column legend { color: var(--text-muted); margin-bottom: 4px; }
+.time-column-scroll { max-height: 152px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.time-column .popup-option { position: relative; justify-content: center; font-variant-numeric: tabular-nums; }
 .text-field {
   background: var(--surface-input); color: var(--text-primary); border: 1px solid var(--border-outer);
   border-radius: var(--radius-control); padding: 5px 8px; font-size: 12px; width: 118px;
@@ -684,7 +749,7 @@ input[type="range"] { width: 112px; accent-color: var(--accent); }
 .sheet-foot { margin-top: auto; padding-top: 8px; justify-content: flex-end; gap: 8px; }
 .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-secondary); }
-.field input, .field textarea, .field select, .search-field {
+.field input, .field textarea, .search-field {
   border-radius: var(--radius-control); min-width: 0; padding: 7px 10px; resize: vertical;
   background: var(--surface-input); border: 1px solid var(--border-outer); color: var(--text-primary); font-size: 12.5px;
 }

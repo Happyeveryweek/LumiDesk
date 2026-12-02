@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
+import { SelectField } from '../../components/SelectField'
 import { updateConfig, useVisual, type Appearance, type Intensity, type ThemeName } from '../../stores/runtime'
 import { openDataDirectory, type ConfigPatch, type EdgeTriggerMode } from '../../services/configService'
 import { exportBackup, importBackup } from '../../services/todoService'
@@ -12,6 +13,15 @@ const themeOptions: [ThemeName, string][] = [
   ['graphite-amber', '石墨暖珀'],
   ['frost-light', '微光浅色'],
 ]
+const intensityOptions: { value: Intensity; label: string }[] = [
+  { value: 'soft', label: '柔和极简' },
+  { value: 'normal', label: '标准氛围' },
+  { value: 'rich', label: '沉浸浓郁' },
+]
+const providerOptions = [
+  { value: 'open_meteo', label: 'Open-Meteo（免 Key）' },
+  { value: 'qweather', label: '和风天气' },
+] as const
 
 export function SettingsSheet({ onClose, children }: { onClose: () => void; children?: ReactNode }) {
   const config = useVisual()
@@ -72,12 +82,11 @@ export function SettingsSheet({ onClose, children }: { onClose: () => void; chil
         <span>动态天气粒子动画<small>轻量化 Canvas 晴光、雨雪与星芒粒子</small></span>
         <input className="switch" type="checkbox" checked={config.weatherFxEnabled} onChange={e => change({ weatherFxEnabled: e.target.checked })} />
       </label>
-      {config.weatherFxEnabled && <label className="set-row">
+      {config.weatherFxEnabled && <div className="set-row">
         <span>粒子视觉强度</span>
-        <select value={config.weatherFxIntensity} onChange={e => change({ weatherFxIntensity: e.target.value as Intensity })}>
-          <option value="soft">柔和极简</option><option value="normal">标准氛围</option><option value="rich">沉浸浓郁</option>
-        </select>
-      </label>}
+        <SelectField label="粒子视觉强度" value={config.weatherFxIntensity} options={intensityOptions}
+          onChange={weatherFxIntensity => change({ weatherFxIntensity })} />
+      </div>}
     </div>
 
     {isTauri() && <>
@@ -147,16 +156,13 @@ export function SettingsSheet({ onClose, children }: { onClose: () => void; chil
 
       <div className="set-group-title">天气数据源与本地数据备份</div>
       <div className="set-box">
-        <label className="set-row">
+        <div className="set-row">
           <span>天气数据源</span>
-          <select value={provider} onChange={e => {
-            const value = e.target.value as typeof provider
+          <SelectField label="天气数据源" value={provider} options={providerOptions} onChange={value => {
             setProvider(value)
             if (value === 'open_meteo') change({ weatherProvider: value })
-          }}>
-            <option value="open_meteo">Open-Meteo（免 Key）</option><option value="qweather">和风天气</option>
-          </select>
-        </label>
+          }} />
+        </div>
         {provider === 'qweather' && <form className="sheet-form" onSubmit={event => {
           event.preventDefault()
           const form = event.currentTarget

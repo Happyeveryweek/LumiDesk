@@ -1,12 +1,17 @@
 import { useState } from 'react'
+import { SelectField } from '../../components/SelectField'
 import { upsertTodo, type Priority, type TodoItem } from '../../services/todoService'
 import { refreshTodos } from '../../stores/workspace'
 import { Sheet } from '../Sheet'
+import { ScheduleField } from './ScheduleField'
 import { priorityLabels } from './todoModel'
+
+const priorityOptions = priorityLabels.map((label, index) => ({ value: index as Priority, label }))
 
 export function TodoEditSheet({ todo, onClose }: { todo: TodoItem; onClose: () => void }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [priority, setPriority] = useState(todo.priority)
   return <Sheet title="编辑待办详情" onClose={onClose}>
     <form className="sheet-form" onSubmit={event => {
       event.preventDefault()
@@ -17,21 +22,19 @@ export function TodoEditSheet({ todo, onClose }: { todo: TodoItem; onClose: () =
       setError('')
       void upsertTodo({
         id: todo.id, title: value('title'), tag: value('tag') || null, note: value('note') || null,
-        priority: Number(value('priority')) as Priority, dueDate: value('date') || null, dueTime: value('time') || null,
+        priority, dueDate: value('date') || null, dueTime: value('time') || null,
       }).then(refreshTodos).then(onClose).catch(reason => {
         setError(String(reason)); setSaving(false)
       })
     }}>
       <label className="field">标题<input name="title" defaultValue={todo.title} required maxLength={300} /></label>
       <div className="field-row">
-        <label className="field">优先级<select name="priority" defaultValue={todo.priority}>
-          {priorityLabels.map((label, index) => <option key={label} value={index}>{label}</option>)}
-        </select></label>
+        <div className="field">优先级<SelectField label="优先级" value={priority} options={priorityOptions} onChange={setPriority} /></div>
         <label className="field">标签<input name="tag" defaultValue={todo.tag ?? ''} maxLength={80} /></label>
       </div>
       <div className="field-row">
-        <label className="field">计划日期<input name="date" type="date" defaultValue={todo.dueDate ?? ''} /></label>
-        <label className="field">提醒时间<input name="time" type="time" defaultValue={todo.dueTime ?? ''} /></label>
+        <ScheduleField type="date" label="计划日期" defaultValue={todo.dueDate ?? ''} />
+        <ScheduleField type="time" label="提醒时间" defaultValue={todo.dueTime ?? ''} />
       </div>
       <label className="field">备注<textarea name="note" rows={5} defaultValue={todo.note ?? ''} maxLength={20_000} /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
