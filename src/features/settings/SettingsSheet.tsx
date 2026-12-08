@@ -126,6 +126,10 @@ export function SettingsSheet({ onClose, children }: { onClose: () => void; chil
           </div>
         </div>
         <label className="set-row">
+          <span>锁定侧栏在前端<small>开启后保持置顶，不因失焦、鼠标移出或启动快捷项而自动收回</small></span>
+          <input className="switch" type="checkbox" checked={config.mainLocked} onChange={e => change({ mainLocked: e.target.checked })} />
+        </label>
+        <label className="set-row">
           <span>精简小窗保持置顶<small>最小化为天气日期模块时始终浮在窗口上方</small></span>
           <input className="switch" type="checkbox" checked={config.miniAlwaysOnTop} onChange={e => change({ miniAlwaysOnTop: e.target.checked })} />
         </label>

@@ -24,6 +24,7 @@
   - 所有持久化状态统一写入 `%LOCALAPPDATA%\LumiDesk\lumidesk.db`（SQLite WAL）与 `config.json`，不得写入程序安装目录。
   - Win32 API 调用（DWM Acrylic、WorkerW 沉底、全局热键、全屏检测、Shell 图标提取）集中封装在 `src-tauri/src/window/` 与 `src-tauri/src/shortcut/`，且必须有降级处理（例如 Windows 10 不支持 Mica 时平滑回退 Acrylic/半透明模糊）。
   - 所有文件启动、路径解析与图标提取需校验路径合法性，禁止未校验执行任意命令参数。
+  - **单一构建目录约束**：本机 Windows x64 执行 `cargo check`、`cargo test` 与 `corepack pnpm tauri build --bundles nsis` 时，禁止显式传 `--target x86_64-pc-windows-msvc`（也不在 `.cargo/config.toml` 固定该 target），统一使用 Cargo 默认输出目录 `src-tauri/target/{debug,release}`，避免重复生成 `target/x86_64-pc-windows-msvc/` 浪费磁盘空间。
 - **最小改动原则**：不提前引入第一版范围之外的功能（如云同步、账号系统、插件市场、AI 对话）。
 
 ---
@@ -39,6 +40,6 @@
 ## 4. 验证要求
 
 - 前端改动后执行类型检查、单元测试与构建：`pnpm typecheck && pnpm test && pnpm build`。
-- Rust 改动后执行检查与测试：`cargo check` 与 `cargo test`（在 `src-tauri/` 目录）。
+- Rust 改动后在 `src-tauri/` 目录执行检查与测试：`cargo check` 与 `cargo test`；打 Windows NSIS 安装包统一执行 `corepack pnpm tauri build --bundles nsis`（不加 `--target`），产物位于 `src-tauri/target/release/bundle/nsis/`。
 - 窗口引擎与系统集成改动必须做真实桌面回归验证：隐身热键呼出/失焦收回、3px 边缘防误触、桌面沉底不遮挡最大化窗口、全屏避让、断网离线启动。
 - 每次完成阶段性开发或修复后，同步更新 `ROADMAP.md`。

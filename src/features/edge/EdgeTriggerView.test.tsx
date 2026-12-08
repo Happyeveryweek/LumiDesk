@@ -59,6 +59,7 @@ describe('EdgeTriggerView', () => {
 
 describe('MiniWidgetView', () => {
   it('renders time, date, weather, city and todo count and expands back to sidebar', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     const spy = vi.spyOn(windowService, 'showMain').mockResolvedValue()
     const view = render(
       <MiniWidgetView

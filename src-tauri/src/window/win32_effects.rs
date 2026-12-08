@@ -7,7 +7,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
 };
 use windows::core::Interface;
 use windows::Win32::{
-    Foundation::{POINT, RECT},
+    Foundation::{HWND, POINT, RECT},
     Graphics::{
         Dwm::{
             DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
@@ -25,8 +25,8 @@ use windows::Win32::{
         WindowsAndMessaging::{
             BringWindowToTop, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
             GetWindowThreadProcessId, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
-            ShowWindow, GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
-            SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOW, WS_EX_TOOLWINDOW,
+            ShowWindow, GWL_EXSTYLE, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE,
+            SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOW, WS_EX_TOOLWINDOW,
         },
     },
 };
@@ -142,8 +142,43 @@ pub fn bring_to_foreground_topmost(window: &WebviewWindow) -> tauri::Result<()> 
             let _ = AttachThreadInput(current_tid, fg_tid, false);
         }
     }
-    let _ = window.set_always_on_top(true);
     let _ = window.set_focus();
+    Ok(())
+}
+
+fn apply_zorder_hwnd(hwnd: HWND, topmost: bool, sink_on_unpin: bool) {
+    unsafe {
+        let insert_after = if topmost {
+            HWND_TOPMOST
+        } else {
+            HWND_NOTOPMOST
+        };
+        let _ = SetWindowPos(
+            hwnd,
+            Some(insert_after),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+        if !topmost && sink_on_unpin {
+            let _ = SetWindowPos(
+                hwnd,
+                Some(HWND_BOTTOM),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+    }
+}
+
+pub fn set_topmost(window: &WebviewWindow, topmost: bool, sink_on_unpin: bool) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?;
+    apply_zorder_hwnd(hwnd, topmost, sink_on_unpin);
     Ok(())
 }
 
@@ -217,6 +252,7 @@ pub fn position_mini(
     window: &WebviewWindow,
     saved: Option<WindowPosition>,
     topmost: bool,
+    sink_on_unpin: bool,
 ) -> tauri::Result<()> {
     let Some((area, scale)) = (if let Some(saved) = saved {
         let point = POINT {
@@ -246,8 +282,18 @@ pub fn position_mini(
             height,
             SWP_NOACTIVATE,
         );
+        if !topmost && sink_on_unpin {
+            let _ = SetWindowPos(
+                hwnd,
+                Some(HWND_BOTTOM),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
     }
-    let _ = window.set_always_on_top(topmost);
     Ok(())
 }
 
@@ -430,5 +476,42 @@ mod tests {
         let (_, y_bot, _, _) = edge_rect(area, 1.0, 1.0);
         assert!((edge_ratio_from_y(area, 1.0, y_top) - EDGE_MIN_RATIO).abs() < 0.01);
         assert!((edge_ratio_from_y(area, 1.0, y_bot) - EDGE_MAX_RATIO).abs() < 0.01);
+    }
+
+    #[test]
+    fn toggling_topmost_updates_ws_ex_topmost_without_clearing_toolwindow() {
+        use windows::core::w;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, WS_EX_TOPMOST, WS_POPUP,
+        };
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WS_EX_TOOLWINDOW,
+                w!("STATIC"),
+                w!("LumiDeskZOrderTest"),
+                WS_POPUP,
+                0,
+                0,
+                16,
+                16,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("create temporary win32 window");
+
+            apply_zorder_hwnd(hwnd, true, false);
+            let ex_pinned = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            assert_ne!(ex_pinned & WS_EX_TOPMOST.0, 0);
+            assert_ne!(ex_pinned & WS_EX_TOOLWINDOW.0, 0);
+
+            apply_zorder_hwnd(hwnd, false, true);
+            let ex_unpinned = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            assert_eq!(ex_unpinned & WS_EX_TOPMOST.0, 0);
+            assert_ne!(ex_unpinned & WS_EX_TOOLWINDOW.0, 0);
+
+            let _ = DestroyWindow(hwnd);
+        }
     }
 }

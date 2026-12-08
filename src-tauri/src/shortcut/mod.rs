@@ -637,7 +637,7 @@ pub async fn launch_shortcut(app: AppHandle, id: String) -> Result<(), String> {
     .map_err(|e| e.to_string())??;
     let task = app.clone();
     app.run_on_main_thread(move || {
-        let _ = manager::dismiss_main_overlay(task);
+        let _ = manager::dismiss_main_overlay_if_unlocked(task);
     })
     .map_err(|e| e.to_string())
 }

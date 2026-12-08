@@ -12,6 +12,7 @@ export interface AppConfig {
   edgeAutoDismiss: boolean
   edgeHoverDelayMs: number
   edgePositionRatio: number
+  mainLocked: boolean
   miniAlwaysOnTop: boolean
   miniPosition: WindowPosition | null
   mainPosition: WindowPosition | null

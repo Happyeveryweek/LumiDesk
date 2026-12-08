@@ -38,6 +38,7 @@ pub struct WindowState {
     layer: AtomicU8,
     ignore_blur_lock: AtomicBool,
     blur_pinned: AtomicBool,
+    main_locked: AtomicBool,
     drag_over_main: AtomicBool,
     dragging_main: AtomicBool,
     dragging_edge: AtomicBool,
@@ -50,6 +51,7 @@ impl WindowState {
     fn blur_protected(&self) -> bool {
         self.ignore_blur_lock.load(SeqCst)
             || self.blur_pinned.load(SeqCst)
+            || self.main_locked.load(SeqCst)
             || self.drag_over_main.load(SeqCst)
             || self.dragging_main.load(SeqCst)
     }
@@ -98,6 +100,9 @@ pub fn initialize(app: &AppHandle) -> Result<(), String> {
     win32_effects::apply(&main);
     drop_target::attach(&main);
     let current = config::current(app);
+    app.state::<WindowState>()
+        .main_locked
+        .store(current.main_locked, SeqCst);
     sync_edge_monitor(app, &current)?;
     show_main_window(app.clone(), Some(false))
 }
@@ -303,6 +308,10 @@ fn ensure_edge(app: &AppHandle) -> Result<WebviewWindow, String> {
     Ok(edge)
 }
 
+fn should_show_edge(layer: u8, fullscreen_silence: bool, fullscreen_active: bool) -> bool {
+    layer == LAYER_HIDDEN && (!fullscreen_silence || !fullscreen_active)
+}
+
 fn refresh_edge(app: &AppHandle, reposition: bool) -> Result<(), String> {
     let current = config::current(app);
     let state = app.state::<WindowState>();
@@ -314,8 +323,11 @@ fn refresh_edge(app: &AppHandle, reposition: bool) -> Result<(), String> {
         return Ok(());
     }
     let edge = ensure_edge(app)?;
-    let visible = state.layer.load(SeqCst) != LAYER_OVERLAY
-        && (!current.fullscreen_silence || !fullscreen::active());
+    let visible = should_show_edge(
+        state.layer.load(SeqCst),
+        current.fullscreen_silence,
+        fullscreen::active(),
+    );
     let was_visible = edge.is_visible().map_err(|e| e.to_string())?;
     if visible && !state.dragging_edge.load(SeqCst) && (reposition || !was_visible) {
         win32_effects::position_edge(&edge, current.edge_position_ratio)
@@ -366,7 +378,8 @@ fn sync_edge_monitor(app: &AppHandle, current: &AppConfig) -> Result<(), String>
 fn watch_overlay_leave(app: &AppHandle, start_entered: bool) {
     let state = app.state::<WindowState>();
     let generation = state.overlay_watch_generation.fetch_add(1, SeqCst) + 1;
-    if !config::current(app).edge_auto_dismiss {
+    let current = config::current(app);
+    if !current.edge_auto_dismiss || current.main_locked || state.main_locked.load(SeqCst) {
         return;
     }
     let app = app.clone();
@@ -432,19 +445,39 @@ pub fn sync_config_windows(
 ) -> Result<(), String> {
     let state = app.state::<WindowState>();
     let current_layer = state.layer.load(SeqCst);
+    state.main_locked.store(next.main_locked, SeqCst);
     if current_layer == LAYER_MINI
         && (reposition_main || previous.mini_always_on_top != next.mini_always_on_top)
     {
         let main = main_window(app)?;
-        win32_effects::position_mini(&main, next.mini_position, next.mini_always_on_top)
-            .map_err(|e| e.to_string())?;
+        let sink_on_unpin = previous.mini_always_on_top && !next.mini_always_on_top;
+        win32_effects::position_mini(
+            &main,
+            next.mini_position,
+            next.mini_always_on_top,
+            sink_on_unpin,
+        )
+        .map_err(|e| e.to_string())?;
     } else if current_layer == LAYER_OVERLAY && reposition_main {
         let main = main_window(app)?;
         win32_effects::position_main(&main, next.main_position, false)
             .map_err(|e| e.to_string())?;
     }
-    if previous.edge_auto_dismiss != next.edge_auto_dismiss && current_layer == LAYER_OVERLAY {
-        if next.edge_auto_dismiss {
+    if previous.main_locked != next.main_locked {
+        if next.main_locked {
+            invalidate_blur(app);
+            state.overlay_watch_generation.fetch_add(1, SeqCst);
+            if current_layer == LAYER_OVERLAY {
+                if let Ok(main) = main_window(app) {
+                    let _ = win32_effects::set_topmost(&main, true, false);
+                }
+            }
+        } else if current_layer == LAYER_OVERLAY && next.edge_auto_dismiss {
+            watch_overlay_leave(app, true);
+        }
+    } else if previous.edge_auto_dismiss != next.edge_auto_dismiss && current_layer == LAYER_OVERLAY
+    {
+        if next.edge_auto_dismiss && !next.main_locked {
             watch_overlay_leave(app, false);
         } else {
             state.overlay_watch_generation.fetch_add(1, SeqCst);
@@ -581,9 +614,16 @@ pub fn enter_mini_window(app: AppHandle) -> Result<(), String> {
     state.overlay_watch_generation.fetch_add(1, SeqCst);
     state.drag_over_main.store(false, SeqCst);
     emit_layer(&app, LAYER_MINI);
-    win32_effects::position_mini(&main, current.mini_position, current.mini_always_on_top)
-        .map_err(|e| e.to_string())?;
+    win32_effects::position_mini(
+        &main,
+        current.mini_position,
+        current.mini_always_on_top,
+        false,
+    )
+    .map_err(|e| e.to_string())?;
     set_visible(&main, true)?;
+    win32_effects::set_topmost(&main, current.mini_always_on_top, false)
+        .map_err(|e| e.to_string())?;
     refresh_edge(&app, true)
 }
 
@@ -624,6 +664,13 @@ pub fn hide_main_window(app: AppHandle) -> Result<(), String> {
     dismiss_main_overlay(app)
 }
 
+pub fn dismiss_main_overlay_if_unlocked(app: AppHandle) -> Result<(), String> {
+    if app.state::<WindowState>().main_locked.load(SeqCst) {
+        return Ok(());
+    }
+    dismiss_main_overlay(app)
+}
+
 pub fn dismiss_main_overlay(app: AppHandle) -> Result<(), String> {
     let state = app.state::<WindowState>();
     if state.ignore_blur_lock.load(SeqCst) {
@@ -635,4 +682,34 @@ pub fn dismiss_main_overlay(app: AppHandle) -> Result<(), String> {
     emit_layer(&app, LAYER_HIDDEN);
     set_visible(&main_window(&app)?, false)?;
     refresh_edge(&app, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn main_locked_blocks_blur_dismiss_until_unlocked() {
+        let state = WindowState::default();
+        assert!(!state.blur_protected());
+        assert!(state.blur_pending(0));
+
+        state.main_locked.store(true, SeqCst);
+        assert!(state.blur_protected());
+        assert!(!state.blur_pending(0));
+
+        state.main_locked.store(false, SeqCst);
+        assert!(!state.blur_protected());
+        assert!(state.blur_pending(0));
+    }
+
+    #[test]
+    fn edge_trigger_only_shows_when_hidden_and_not_silenced_by_fullscreen() {
+        assert!(should_show_edge(LAYER_HIDDEN, true, false));
+        assert!(!should_show_edge(LAYER_HIDDEN, true, true));
+        assert!(should_show_edge(LAYER_HIDDEN, false, true));
+        assert!(!should_show_edge(LAYER_MINI, true, false));
+        assert!(!should_show_edge(LAYER_MINI, false, false));
+        assert!(!should_show_edge(LAYER_OVERLAY, false, false));
+    }
 }

@@ -88,14 +88,14 @@ corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm build
 
-# Rust 检查与单元测试
+# Rust 检查与单元测试（本机 Windows x64 无需传 --target，避免生成重复 target 目录）
 Push-Location src-tauri
-cargo check --target x86_64-pc-windows-msvc
-cargo test --target x86_64-pc-windows-msvc
+cargo check
+cargo test
 Pop-Location
 
 # 构建 Windows x64 NSIS 安装包
-corepack pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
+corepack pnpm tauri build --bundles nsis
 ```
 
-打包完成后，安装包位于 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`，文件名包含本次构建的版本号（如 `LumiDesk 2.0_2.0.2_x64-setup.exe`）。
+打包完成后，安装包位于 `src-tauri/target/release/bundle/nsis/`，文件名包含本次构建的版本号（如 `LumiDesk 2.0_2.0.2_x64-setup.exe`）。

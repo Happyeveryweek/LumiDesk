@@ -29,6 +29,7 @@ pub struct AppConfig {
     pub edge_auto_dismiss: bool,
     pub edge_hover_delay_ms: u32,
     pub edge_position_ratio: f64,
+    pub main_locked: bool,
     pub mini_always_on_top: bool,
     pub mini_position: Option<WindowPosition>,
     pub main_position: Option<WindowPosition>,
@@ -63,6 +64,7 @@ impl Default for AppConfig {
             edge_auto_dismiss: true,
             edge_hover_delay_ms: 160,
             edge_position_ratio: 0.5,
+            main_locked: false,
             mini_always_on_top: true,
             mini_position: None,
             main_position: None,
@@ -172,6 +174,7 @@ pub struct ConfigPatch {
     edge_auto_dismiss: Option<bool>,
     edge_hover_delay_ms: Option<u32>,
     edge_position_ratio: Option<f64>,
+    main_locked: Option<bool>,
     mini_always_on_top: Option<bool>,
     reset_window_positions: Option<bool>,
     hotkey: Option<String>,
@@ -306,6 +309,7 @@ fn save_config_now(app: AppHandle, patch: ConfigPatch) -> Result<ConfigView, Str
         edge_auto_dismiss,
         edge_hover_delay_ms,
         edge_position_ratio,
+        main_locked,
         mini_always_on_top,
         hotkey,
         appearance,
@@ -366,6 +370,7 @@ fn save_config_now(app: AppHandle, patch: ConfigPatch) -> Result<ConfigView, Str
     *state.config.lock().unwrap() = next.clone();
     let changed_window = previous.edge_trigger_enabled != next.edge_trigger_enabled
         || previous.edge_auto_dismiss != next.edge_auto_dismiss
+        || previous.main_locked != next.main_locked
         || previous.mini_always_on_top != next.mini_always_on_top
         || previous.fullscreen_silence != next.fullscreen_silence
         || (previous.edge_position_ratio - next.edge_position_ratio).abs() > f64::EPSILON
@@ -524,5 +529,14 @@ mod tests {
         );
         assert_eq!(normalize_appearance("system"), Some("system"));
         assert_eq!(normalize_appearance("invalid"), None);
+    }
+
+    #[test]
+    fn defaults_main_locked_to_false_and_preserves_explicit_flag() {
+        assert!(!AppConfig::default().main_locked);
+        let legacy: AppConfig = serde_json::from_str("{}").unwrap();
+        assert!(!legacy.main_locked);
+        let locked: AppConfig = serde_json::from_str(r#"{"mainLocked":true}"#).unwrap();
+        assert!(locked.main_locked);
     }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type PointerEvent } from 'react'
-import { AlertCircle, ArrowRightToLine, Minimize2, Settings, X } from 'lucide-react'
+import { AlertCircle, ArrowRightToLine, Lock, LockOpen, Minimize2, Settings, X } from 'lucide-react'
 import { isTauri } from '@tauri-apps/api/core'
 import appIcon from './assets/app-icon.svg'
 import { SettingsSheet } from './features/settings/SettingsSheet'
@@ -18,7 +18,7 @@ import { enterMini, hideMain, observeDragOver, observeOpenPanel, setBlurPinned, 
 import { holidaysOverride } from './services/calendarService'
 import { observeShortcutDrop, type PickedTarget } from './services/shortcutService'
 import type { TodoItem } from './services/todoService'
-import { useClock, useVisual } from './stores/runtime'
+import { updateConfig, useClock, useVisual } from './stores/runtime'
 import { refreshWeather, useWeather } from './stores/weather'
 import { refreshWorkspace, useTodos } from './stores/workspace'
 import { sceneNames, type Scene } from './theme/weatherQuotes'
@@ -34,6 +34,7 @@ export default function MainView() {
   const native = isTauri()
   const now = useClock()
   const layer = useVisual(s => s.layer)
+  const mainLocked = useVisual(s => s.mainLocked)
   const scene = useVisual(s => s.scene)
   const city = useVisual(s => s.city)
   const ready = useVisual(s => s.configReady)
@@ -68,11 +69,11 @@ export default function MainView() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return
       if (panel) setPanel(null)
-      else if (native && layer === 'overlay') void hideMain().catch(reason => setError(String(reason)))
+      else if (native && layer === 'overlay' && !mainLocked) void hideMain().catch(reason => setError(String(reason)))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [layer, native, panel])
+  }, [layer, mainLocked, native, panel])
 
   useEffect(() => {
     if (native && visible && ready) void refreshWorkspace().catch(reason => setError(String(reason)))
@@ -140,6 +141,18 @@ export default function MainView() {
           onChange={event => useVisual.setState({ scene: event.target.value as Scene })}>
           {Object.entries(sceneNames).map(([item, label]) => <option value={item} key={item}>{label}</option>)}
         </select>}
+        <button
+          type="button"
+          className="icon-btn"
+          aria-pressed={mainLocked}
+          data-tip={mainLocked ? '已锁定在前端' : '锁定侧栏在前端'}
+          data-tip-sub={mainLocked ? '点击解锁，恢复自动收起' : '保持置顶且不自动收起'}
+          data-tip-pos="bottom"
+          aria-label={mainLocked ? '取消侧栏锁定' : '锁定侧栏在前端'}
+          onClick={() => void updateConfig({ mainLocked: !mainLocked }).catch(showError)}
+        >
+          {mainLocked ? <Lock size={14} /> : <LockOpen size={14} />}
+        </button>
         {native && <button type="button" className="icon-btn" data-tip="最小化小窗" data-tip-sub="切换为精简天气日期浮窗" data-tip-pos="bottom"
           aria-label="最小化为精简天气日期小窗"
           onClick={() => { closePanel(); void enterMini().catch(showError) }}>

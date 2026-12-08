@@ -42,7 +42,8 @@ export function ScenePhotos({ scene }: { scene: Scene }) {
     if (!incoming || !outgoing || outgoing.getAttribute('src') === photos[scene]) return
     let cancelled = false
     incoming.src = photos[scene]
-    void incoming.decode().then(() => {
+    const readyToShow = typeof incoming.decode === 'function' ? incoming.decode() : Promise.resolve()
+    void readyToShow.then(() => {
       if (cancelled) return
       incoming.classList.add('active')
       outgoing.classList.remove('active')

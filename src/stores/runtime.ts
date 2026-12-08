@@ -17,6 +17,7 @@ const defaultConfig: AppConfig = {
   edgeAutoDismiss: true,
   edgeHoverDelayMs: 160,
   edgePositionRatio: 0.5,
+  mainLocked: false,
   miniAlwaysOnTop: true,
   miniPosition: null,
   mainPosition: null,

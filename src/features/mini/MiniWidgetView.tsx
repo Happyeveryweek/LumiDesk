@@ -1,10 +1,11 @@
 import type { PointerEvent } from 'react'
-import { ArrowRightToLine, Maximize2, Pin } from 'lucide-react'
+import { ArrowRightToLine, Maximize2, Pin, PinOff } from 'lucide-react'
 import { isTauri } from '@tauri-apps/api/core'
 import { formatTime, updateConfig, useVisual } from '../../stores/runtime'
 import { hideMain, showMain, startMainDrag } from '../../services/windowService'
 import { sceneNames } from '../../theme/weatherQuotes'
-import { SceneIcon } from '../weather/WeatherStage'
+import { SceneIcon, ScenePhotos } from '../weather/WeatherStage'
+import { WeatherCanvasEngine } from '../weather/WeatherCanvasEngine'
 
 const weekdayFormat = new Intl.DateTimeFormat('zh-CN', { weekday: 'short' })
 
@@ -19,6 +20,7 @@ type MiniProps = {
 export function MiniWidgetView({ now, city, lunarShort, todoCount, weather }: MiniProps) {
   const native = isTauri()
   const scene = useVisual(s => s.scene)
+  const photoEnabled = useVisual(s => s.weatherPhotoEnabled)
   const pinned = useVisual(s => s.miniAlwaysOnTop)
   const time = formatTime(now)
   const dateLabel = `${now.getMonth() + 1}月${now.getDate()}日 ${weekdayFormat.format(now)}`
@@ -33,7 +35,7 @@ export function MiniWidgetView({ now, city, lunarShort, todoCount, weather }: Mi
   }
 
   return <section
-    className="mini-widget"
+    className={`mini-widget${photoEnabled ? '' : ' no-scene'}`}
     aria-label="LumiDesk 精简信息小窗"
     onPointerDown={beginDrag}
     onDoubleClick={event => {
@@ -41,7 +43,11 @@ export function MiniWidgetView({ now, city, lunarShort, todoCount, weather }: Mi
       void showMain().catch(console.error)
     }}
   >
-    <div className="mini-top">
+    <ScenePhotos scene={scene} />
+    <WeatherCanvasEngine scene={scene} mini />
+    <div className="mini-vignette" aria-hidden="true" />
+    <div className="mini-fg">
+      <div className="mini-top">
       <div className="mini-time-group">
         <time className="mini-clock" dateTime={time}>{time}</time>
         <div className="mini-date-col">
@@ -55,11 +61,12 @@ export function MiniWidgetView({ now, city, lunarShort, todoCount, weather }: Mi
           className="mini-icon-btn"
           aria-pressed={pinned}
           data-tip={pinned ? '取消小窗置顶' : '保持小窗置顶'}
+          data-tip-sub={pinned ? '取消后立即沉到其他窗口下方' : '开启后始终浮在所有窗口上方'}
           data-tip-pos="bottom"
           aria-label={pinned ? '取消小窗置顶' : '保持小窗置顶'}
           onClick={() => void updateConfig({ miniAlwaysOnTop: !pinned }).catch(console.error)}
         >
-          <Pin size={13} />
+          {pinned ? <Pin size={13} /> : <PinOff size={13} />}
         </button>
         <button
           type="button"
@@ -92,6 +99,7 @@ export function MiniWidgetView({ now, city, lunarShort, todoCount, weather }: Mi
         <span className="mini-city" data-tip={city} data-tip-truncated="true">{city}</span>
       </span>
       <span className="mini-todo-pill">{todoCount} 待办</span>
+    </div>
     </div>
   </section>
 }
