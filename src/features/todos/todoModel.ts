@@ -1,8 +1,10 @@
 import type { TodoItem } from '../../services/todoService'
 import { dateKey, shiftDay } from '../calendar/lunarHelper'
 
+export const TODO_TITLE_MAX_LENGTH = 2000
+
 export type TodoFilter = 'pending' | 'today' | 'all' | 'high' | 'done'
-export type DatePreset = 'today' | 'tomorrow' | 'week'
+export type DatePreset = 'today' | 'tomorrow' | 'dayAfter' | 'nextMonday'
 
 export const filterLabels: Record<TodoFilter, string> = {
   pending: '未办',
@@ -11,7 +13,12 @@ export const filterLabels: Record<TodoFilter, string> = {
   high: '高优',
   done: '已办',
 }
-export const dateLabels: Record<DatePreset, string> = { today: '今天', tomorrow: '明天', week: '本周' }
+export const dateLabels: Record<DatePreset, string> = {
+  today: '今天',
+  tomorrow: '明天',
+  dayAfter: '后天',
+  nextMonday: '下周一',
+}
 export const priorityLabels = ['低优先级', '中优先级', '高优先级']
 export const priorityColor = ['var(--prio-low)', 'var(--prio-mid)', 'var(--prio-high)']
 
@@ -22,8 +29,26 @@ export function parseTodo(text: string) {
   return { title: trimmed.replace(match[0], '').replace(/ {2,}/g, ' ').trim() || match[1], tag: match[1] }
 }
 
+export function summarizeTodoTitle(title: string): { summary: string; multiline: boolean } {
+  const lines = title
+    .split(/\r?\n/u)
+    .map(line => line.trim())
+    .filter(Boolean)
+  if (lines.length <= 1) return { summary: lines[0] ?? title.trim(), multiline: false }
+  return { summary: lines[0], multiline: true }
+}
+
+export function clipTodoTooltip(text: string, max = 240): string {
+  const trimmed = text.trim()
+  return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed
+}
+
 export function presetDate(now: Date, preset: DatePreset) {
-  const offset = preset === 'today' ? 0 : preset === 'tomorrow' ? 1 : (7 - now.getDay()) % 7
+  if (preset === 'today') return dateKey(now)
+  if (preset === 'tomorrow') return dateKey(shiftDay(now, 1))
+  if (preset === 'dayAfter') return dateKey(shiftDay(now, 2))
+  const day = now.getDay()
+  const offset = day === 0 ? 1 : 8 - day
   return dateKey(shiftDay(now, offset))
 }
 

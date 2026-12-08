@@ -87,8 +87,8 @@ fn validate_fields(
     date: Option<&str>,
     time: Option<&str>,
 ) -> Result<(), String> {
-    if title.trim().is_empty() || title.chars().count() > 300 {
-        return Err("待办标题须为 1–300 字".into());
+    if title.trim().is_empty() || title.chars().count() > 2000 {
+        return Err("待办内容须为 1–2000 字".into());
     }
     if priority > 2
         || tag.is_some_and(|text| text.chars().count() > 80)
@@ -280,5 +280,22 @@ mod tests {
         assert!(!toggle(&db, &todo.id, false).unwrap().is_completed);
         assert_eq!(count(&db).unwrap(), 1);
         assert!(validate_fields("标题", None, None, 1, Some("2026-02-29"), None).is_err());
+
+        let multiline = upsert(
+            &db,
+            UpsertTodoInput {
+                id: None,
+                title: format!("第一行摘要\n第二行详细内容\n{}", "字".repeat(400)),
+                tag: None,
+                note: None,
+                priority: 1,
+                due_date: None,
+                due_time: None,
+            },
+        )
+        .unwrap();
+        assert!(multiline.title.contains('\n'));
+        assert!(validate_fields(&"字".repeat(2000), None, None, 1, None, None).is_ok());
+        assert!(validate_fields(&"字".repeat(2001), None, None, 1, None, None).is_err());
     }
 }

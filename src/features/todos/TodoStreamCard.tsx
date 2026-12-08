@@ -3,7 +3,18 @@ import { Check, FileText, Search, Star, X } from 'lucide-react'
 import { clearCompletedTodos, deleteTodo, togglePinTodo, toggleTodo, upsertTodo, type Priority, type TodoItem } from '../../services/todoService'
 import { refreshTodos, useTodos } from '../../stores/workspace'
 import { dateKey, shiftDay } from '../calendar/lunarHelper'
-import { filterLabels, parseTodo, priorityColor, priorityLabels, selectTodos, type TodoFilter } from './todoModel'
+import { QuickSchedulePicker } from './ScheduleField'
+import {
+  clipTodoTooltip,
+  filterLabels,
+  parseTodo,
+  priorityColor,
+  priorityLabels,
+  selectTodos,
+  summarizeTodoTitle,
+  TODO_TITLE_MAX_LENGTH,
+  type TodoFilter,
+} from './todoModel'
 
 export function TodoStreamCard({ now, filter, selected, focus, onFilter, onEdit }: {
   now: Date; filter: TodoFilter; selected: string | null; focus: number
@@ -12,6 +23,8 @@ export function TodoStreamCard({ now, filter, selected, focus, onFilter, onEdit 
   const todos = useTodos(s => s.items)
   const [text, setText] = useState('')
   const [priority, setPriority] = useState<Priority>(1)
+  const [schedule, setSchedule] = useState<{ dueDate: string | null; dueTime: string | null } | null>(null)
+  const [feedback, setFeedback] = useState('')
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
@@ -23,10 +36,19 @@ export function TodoStreamCard({ now, filter, selected, focus, onFilter, onEdit 
   const todayItems = todos.filter(todo => todo.dueDate === today)
   const todayDone = todayItems.filter(todo => todo.isCompleted).length
   const filtered = selectTodos(todos, filter, today, selected, query)
-  const due = selected ?? today
+  const defaultDue = selected ?? today
+  const dueDate = schedule ? schedule.dueDate : defaultDue
+  const dueTime = schedule ? schedule.dueTime : null
+  const isCustomSchedule = schedule !== null && (schedule.dueDate !== defaultDue || schedule.dueTime !== null)
 
   useEffect(() => { if (focus) input.current?.focus() }, [focus])
   useEffect(() => { if (searching) search.current?.focus() }, [searching])
+  useEffect(() => { setSchedule(null) }, [selected])
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(''), 2600)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
 
   async function change(action: () => Promise<unknown>) {
     setError('')
@@ -34,18 +56,29 @@ export function TodoStreamCard({ now, filter, selected, focus, onFilter, onEdit 
     catch (reason) { setError(String(reason)) }
   }
 
+  const dateLabel = (day: string | null) => !day ? '' : day === today ? '今天' : day === tomorrow ? '明天' : day.slice(5).replace('-', '/')
+  const scheduleLabel = dueDate ? `${dateLabel(dueDate)}${dueTime ? ` ${dueTime}` : ''}` : '无日期'
+
   function add(event: FormEvent) {
     event.preventDefault()
     const { title, tag } = parseTodo(text)
     if (!title || saving) return
+    const nextDate = dueDate
+    const nextTime = dueTime
+    const nextLabel = scheduleLabel
+    const hiddenInView = filter === 'done'
+      || (filter === 'today' && nextDate !== today)
+      || (filter === 'high' && priority !== 2)
+      || (selected !== null && filter !== 'today' && nextDate !== selected)
     setSaving(true)
     void change(async () => {
-      await upsertTodo({ title, tag, note: null, priority, dueDate: due, dueTime: null })
+      await upsertTodo({ title, tag, note: null, priority, dueDate: nextDate, dueTime: nextTime })
       setText(current => current === text ? '' : current)
+      setSchedule(null)
+      setFeedback(hiddenInView ? `已添加至 ${nextLabel}` : '')
     }).finally(() => setSaving(false))
   }
 
-  const dateLabel = (day: string | null) => !day ? '' : day === today ? '今天' : day === tomorrow ? '明天' : day.slice(5).replace('-', '/')
   const percent = todayItems.length ? Math.round((todayDone / todayItems.length) * 100) : 0
 
   return <section className="todo-section" aria-labelledby="todo-heading">
@@ -85,13 +118,23 @@ export function TodoStreamCard({ now, filter, selected, focus, onFilter, onEdit 
         data-tip={`优先级：${priorityLabels[priority]}`} data-tip-sub="点击循环切换高 / 中 / 低"
         aria-label={`切换优先级，当前${priorityLabels[priority]}`}
         onClick={() => setPriority(((priority + 2) % 3) as Priority)} />
-      <input ref={input} className="quick-input" aria-label="添加待办" placeholder="速记待办，支持 #标签 回车添加…" value={text}
-        maxLength={380} onChange={e => setText(e.target.value)} onKeyDown={e => {
+      <input ref={input} className="quick-input" aria-label="添加待办" placeholder="速记待办，#标签 回车添加…" value={text}
+        maxLength={TODO_TITLE_MAX_LENGTH} onChange={e => setText(e.target.value)} onKeyDown={e => {
           if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault()
         }} />
-      <kbd className="kbd-chip">Enter</kbd>
+      <QuickSchedulePicker
+        now={now}
+        dueDate={dueDate}
+        dueTime={dueTime}
+        defaultDate={defaultDue}
+        isCustom={isCustomSchedule}
+        label={scheduleLabel}
+        onChange={setSchedule}
+        onDone={() => input.current?.focus()}
+      />
     </form>
 
+    {feedback && <p className="status-text todo-feedback" role="status">{feedback}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
 
     <div className="todo-list">
@@ -99,36 +142,44 @@ export function TodoStreamCard({ now, filter, selected, focus, onFilter, onEdit 
         <span className="empty-title">{query.trim() ? '未找到匹配待办' : '当前视图暂无待办'}</span>
         <span className="empty-desc">{query.trim() ? '换个关键词试试' : '在上方输入内容并按 Enter 即可速记'}</span>
       </div>}
-      {filtered.map(todo => <div className={`todo-row${todo.isCompleted ? ' is-done' : ''}`} key={todo.id}
-        data-completed={todo.isCompleted} data-pinned={todo.pinned}
-        style={{ '--todo-priority': priorityColor[todo.priority] } as CSSProperties}>
-        <button type="button" className={`check-btn${todo.isCompleted ? ' is-done' : ''}`}
-          data-tip={todo.isCompleted ? '恢复为未完成' : '标记为已完成'}
-          aria-label={todo.isCompleted ? '恢复未完成' : '标为完成'}
-          onClick={() => void change(() => toggleTodo(todo.id))}>
-          {todo.isCompleted && <Check size={12} strokeWidth={2.8} />}
-        </button>
-        <button type="button" className="todo-content" onClick={() => onEdit(todo)}>
-          <span className="todo-title" data-tip={todo.title} data-tip-truncated="true">{todo.title}</span>
-          <span className="todo-sub">
-            <span className="prio-dot" style={{ background: priorityColor[todo.priority] }} />
-            <span>{dateLabel(todo.dueDate) || '未排期'}{todo.dueTime ? ` ${todo.dueTime}` : ''}</span>
-            {todo.tag && <span className="todo-tag-text">#{todo.tag}</span>}
-            {todo.note && <span className="note-indicator" data-tip="包含备注，点击待办可查看编辑"><FileText size={11} aria-label="有备注" /></span>}
-          </span>
-        </button>
-        <div className="todo-row-actions">
-          {!todo.isCompleted && <button type="button" className={`star-btn${todo.pinned ? ' is-starred' : ''}`}
-            data-tip={todo.pinned ? '取消星标置顶' : '星标置顶'}
-            data-tip-sub={todo.pinned ? '取消后按普通顺序排列' : '重要待办固定排在最前面'}
-            aria-label={todo.pinned ? '取消置顶' : '星标置顶'} aria-pressed={todo.pinned}
-            onClick={() => void change(() => togglePinTodo(todo.id))}>
-            <Star size={13} fill={todo.pinned ? 'currentColor' : 'none'} />
-          </button>}
-          <button type="button" className="star-btn row-del" data-tip="删除待办" aria-label="删除待办"
-            onClick={() => void change(() => deleteTodo(todo.id))}><X size={13} /></button>
+      {filtered.map(todo => {
+        const { summary, multiline } = summarizeTodoTitle(todo.title)
+        return <div className={`todo-row${todo.isCompleted ? ' is-done' : ''}`} key={todo.id}
+          data-completed={todo.isCompleted} data-pinned={todo.pinned}
+          style={{ '--todo-priority': priorityColor[todo.priority] } as CSSProperties}>
+          <button type="button" className={`check-btn${todo.isCompleted ? ' is-done' : ''}`}
+            data-tip={todo.isCompleted ? '恢复为未完成' : '标记为已完成'}
+            aria-label={todo.isCompleted ? '恢复未完成' : '标为完成'}
+            onClick={() => void change(() => toggleTodo(todo.id))}>
+            {todo.isCompleted && <Check size={12} strokeWidth={2.8} />}
+          </button>
+          <button type="button" className="todo-content" onClick={() => onEdit(todo)}>
+            <span className="todo-title" data-tip={clipTodoTooltip(todo.title)} data-tip-truncated={multiline ? undefined : 'true'}>
+              {summary}
+            </span>
+            <span className="todo-sub">
+              <span className="prio-dot" style={{ background: priorityColor[todo.priority] }} />
+              <span>{dateLabel(todo.dueDate) || '未排期'}{todo.dueTime ? ` ${todo.dueTime}` : ''}</span>
+              {todo.tag && <span className="todo-tag-text">#{todo.tag}</span>}
+              {(todo.note || multiline) && <span className="note-indicator"
+                data-tip={todo.note && multiline ? '多行内容且含补充备注，点击查看编辑' : todo.note ? '包含补充备注，点击待办可查看编辑' : '包含多行内容，点击待办可查看全文'}>
+                <FileText size={11} aria-label={todo.note ? '有备注' : '多行内容'} />
+              </span>}
+            </span>
+          </button>
+          <div className="todo-row-actions">
+            {!todo.isCompleted && <button type="button" className={`star-btn${todo.pinned ? ' is-starred' : ''}`}
+              data-tip={todo.pinned ? '取消星标置顶' : '星标置顶'}
+              data-tip-sub={todo.pinned ? '取消后按普通顺序排列' : '重要待办固定排在最前面'}
+              aria-label={todo.pinned ? '取消置顶' : '星标置顶'} aria-pressed={todo.pinned}
+              onClick={() => void change(() => togglePinTodo(todo.id))}>
+              <Star size={13} fill={todo.pinned ? 'currentColor' : 'none'} />
+            </button>}
+            <button type="button" className="star-btn row-del" data-tip="删除待办" aria-label="删除待办"
+              onClick={() => void change(() => deleteTodo(todo.id))}><X size={13} /></button>
+          </div>
         </div>
-      </div>)}
+      })}
     </div>
   </section>
 }
