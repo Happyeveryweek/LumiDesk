@@ -42,6 +42,7 @@ export default function MainView() {
   const weather = useWeather()
   const todos = useTodos(s => s.items)
   const [panel, setPanel] = useState<Panel | null>(null)
+  const [forecastOpen, setForecastOpen] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [filter, setFilter] = useState<TodoFilter>('pending')
   const [focusTodo, setFocusTodo] = useState(0)
@@ -69,11 +70,16 @@ export default function MainView() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return
       if (panel) setPanel(null)
+      else if (forecastOpen) setForecastOpen(false)
       else if (native && layer === 'overlay' && !mainLocked) void hideMain().catch(reason => setError(String(reason)))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [layer, mainLocked, native, panel])
+  }, [forecastOpen, layer, mainLocked, native, panel])
+
+  useEffect(() => {
+    if (!visible || layer === 'mini') setForecastOpen(false)
+  }, [visible, layer])
 
   useEffect(() => {
     if (native && visible && ready) void refreshWorkspace().catch(reason => setError(String(reason)))
@@ -185,6 +191,8 @@ export default function MainView() {
         weather={weather.data ?? undefined}
         onCity={native && ready ? () => setPanel({ type: 'city' }) : undefined}
         onWeather={native && ready ? () => void refreshWeather(true) : undefined}
+        forecastOpen={forecastOpen}
+        onToggleForecast={() => setForecastOpen(open => !open)}
         status={weather.error}
         loading={weather.loading}
       />

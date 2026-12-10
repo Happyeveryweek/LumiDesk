@@ -1,4 +1,4 @@
-use super::{client, wmo_scene, WeatherSnapshot};
+use super::{client, wmo_scene, ForecastDay, WeatherForecast, WeatherSnapshot};
 use crate::commands::config::CityLocation;
 use chrono::Utc;
 use serde::Deserialize;
@@ -93,6 +93,7 @@ pub async fn search(query: &str) -> Result<Vec<CityLocation>, String> {
 
 #[derive(Deserialize)]
 struct Forecast {
+    utc_offset_seconds: i32,
     current: Current,
     daily: Daily,
 }
@@ -108,8 +109,12 @@ struct Current {
 
 #[derive(Deserialize)]
 struct Daily {
-    temperature_2m_min: Vec<f64>,
-    temperature_2m_max: Vec<f64>,
+    #[serde(default)]
+    time: Vec<String>,
+    #[serde(default)]
+    weather_code: Vec<Option<i32>>,
+    temperature_2m_min: Vec<Option<f64>>,
+    temperature_2m_max: Vec<Option<f64>>,
 }
 
 #[derive(Deserialize)]
@@ -162,9 +167,10 @@ async fn air(lat: &str, lon: &str) -> Option<f64> {
 pub async fn fetch(city: &CityLocation) -> Result<WeatherSnapshot, String> {
     let lat = city.lat.to_string();
     let lon = city.lon.to_string();
-    let forecast = async {
-        let offline = |_| "Open-Meteo 天气暂不可用".to_owned();
-        client()
+    let forecast =
+        async {
+            let offline = |_| "Open-Meteo 天气暂不可用".to_owned();
+            client()
             .get(FORECAST)
             .query(&[
                 ("latitude", lat.as_str()),
@@ -173,9 +179,9 @@ pub async fn fetch(city: &CityLocation) -> Result<WeatherSnapshot, String> {
                     "current",
                     "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code",
                 ),
-                ("daily", "temperature_2m_max,temperature_2m_min"),
+                ("daily", "weather_code,temperature_2m_max,temperature_2m_min"),
                 ("timezone", "auto"),
-                ("forecast_days", "1"),
+                ("forecast_days", "3"),
             ])
             .send()
             .await
@@ -185,29 +191,68 @@ pub async fn fetch(city: &CityLocation) -> Result<WeatherSnapshot, String> {
             .json::<Forecast>()
             .await
             .map_err(offline)
-    };
+        };
     let (forecast, aqi) = tokio::join!(forecast, air(&lat, &lon));
-    let data = forecast?;
-    let current = data.current;
+    snapshot(city, forecast?, aqi)
+}
+
+fn snapshot(
+    city: &CityLocation,
+    data: Forecast,
+    aqi: Option<f64>,
+) -> Result<WeatherSnapshot, String> {
+    let Forecast {
+        utc_offset_seconds,
+        current,
+        daily,
+    } = data;
     let (scene, weather_text) = wmo_scene(current.weather_code, current.is_day == 1);
+    let days = daily
+        .time
+        .iter()
+        .take(3)
+        .enumerate()
+        .filter_map(|(index, date)| {
+            let condition = daily
+                .weather_code
+                .get(index)
+                .copied()
+                .flatten()
+                .map(|code| wmo_scene(code, true))
+                .filter(|(_, text)| *text != "天气未知");
+            Some(ForecastDay {
+                date: date.parse().ok()?,
+                scene: condition.map(|(scene, _)| scene),
+                weather_text: condition.map(|(_, text)| text.into()),
+                temp_min: daily.temperature_2m_min.get(index).copied().flatten()?,
+                temp_max: daily.temperature_2m_max.get(index).copied().flatten()?,
+            })
+        })
+        .collect();
     Ok(WeatherSnapshot {
         scene,
         temp: current.temperature_2m,
         feels_like: current.apparent_temperature,
         humidity: current.relative_humidity_2m,
-        temp_min: *data
-            .daily
+        temp_min: daily
             .temperature_2m_min
             .first()
+            .copied()
+            .flatten()
             .ok_or("缺少今日最低温")?,
-        temp_max: *data
-            .daily
+        temp_max: daily
             .temperature_2m_max
             .first()
+            .copied()
+            .flatten()
             .ok_or("缺少今日最高温")?,
         aqi,
         aqi_level: aqi.map(aqi_level),
         weather_text: weather_text.into(),
+        forecast: Some(WeatherForecast {
+            utc_offset_seconds: Some(utc_offset_seconds),
+            days,
+        }),
         is_stale: false,
         fetched_at: Utc::now().timestamp(),
         city_key: city.key(),
@@ -218,6 +263,56 @@ pub async fn fetch(city: &CityLocation) -> Result<WeatherSnapshot, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::config::AppConfig;
+
+    const THREE_DAYS: &str = r#"{
+        "utc_offset_seconds": 28800,
+        "current": {"temperature_2m": 5, "relative_humidity_2m": 71, "apparent_temperature": 3, "is_day": 0, "weather_code": 0},
+        "daily": {"time": ["2026-12-10", "2026-12-11", "2026-12-12"], "weather_code": [0, 61, 73],
+                 "temperature_2m_min": [-3, -1, -5], "temperature_2m_max": [9, 6, 2]}
+    }"#;
+
+    #[test]
+    fn parses_three_daily_conditions_separately_from_live_weather() {
+        let result = snapshot(
+            &AppConfig::default().city,
+            serde_json::from_str(THREE_DAYS).unwrap(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(result.weather_text, "晴夜");
+        assert_eq!((result.temp_min, result.temp_max), (-3.0, 9.0));
+        let forecast = result.forecast.unwrap();
+        assert_eq!(forecast.utc_offset_seconds, Some(28800));
+        assert_eq!(
+            forecast
+                .days
+                .iter()
+                .map(|day| day.weather_text.as_deref())
+                .collect::<Vec<_>>(),
+            [Some("晴"), Some("小雨"), Some("中雪")]
+        );
+        assert_eq!(forecast.days[2].date.to_string(), "2026-12-12");
+        assert_eq!(
+            (forecast.days[2].temp_min, forecast.days[2].temp_max),
+            (-5.0, 2.0)
+        );
+    }
+
+    #[test]
+    fn keeps_the_last_day_aligned_when_a_daily_value_is_missing() {
+        let response = THREE_DAYS.replace("[-3, -1, -5]", "[-3, null, -5]");
+        let result = snapshot(
+            &AppConfig::default().city,
+            serde_json::from_str(&response).unwrap(),
+            None,
+        )
+        .unwrap();
+        let forecast = result.forecast.unwrap();
+        assert_eq!(forecast.days.len(), 2);
+        assert_eq!(forecast.days[1].date.to_string(), "2026-12-12");
+        assert_eq!(forecast.days[1].weather_text.as_deref(), Some("中雪"));
+    }
 
     #[test]
     fn strips_chinese_admin_suffixes_for_online_fallback() {

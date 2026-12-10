@@ -176,7 +176,7 @@ LumiDesk/
 ### 4.3 天气数据源与 WMO 代码精确映射
 
 **默认免 Key 源（Open-Meteo）**：
-- 实时与当日温差：`https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`
+- 实况与三天预报使用同一次请求：`https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`
 - 空气质量（AQI）：`https://air-quality-api.open-meteo.com/v1/air-quality?latitude={lat}&longitude={lon}&current=european_aqi,us_aqi`
 - **30 分钟缓存策略**：请求前查 `weather_cache`，若 `now - fetched_at < 1800` 且非手动强刷则直接返回缓存；网络异常时自动返回最近一次缓存并置 `isStale: true`（界面轻提示离线缓存）。
 
@@ -199,6 +199,7 @@ LumiDesk/
 
 ### 5.1 实景天气与时钟卡（左栏 `306 px`）
 - 实时 `HH:mm` 等宽轻字重时钟（`56px`）、公历星期与农历、城市胶囊（点击滑出 `CityPickerSheet`）、气温与今日高低温、治愈系短句卡（点击换一句）、湿度/AQI/体感三联卡；隐藏态暂停时钟轮询，唤醒瞬间立即同步系统时间。
+- 点击右侧温度区，底部三联卡原位切换为今天、明天、后天的预报，显示天气图标、天气状况与最高／最低温。再次点击或按 `Esc` 回到实况。预报与实况统一刷新并缓存，按选定城市的日期展示，过期预报不再显示。
 
 ### 5.2 今日日历卡片 ↔ 全幅增强月历（右上左卡）
 - **卡片态**：展示选定日（默认今日）的大号阳历日、星期、年月与年内第几周、精准农历月日与干支生肖（`lunar-typescript`）、法定休假（绿标 `休`）/调休补班（红标 `班`）、节气/节日、距下个法定假期倒计时、宜忌与当日待办计数；选定非今日日期时显示「回今天」。
@@ -329,7 +330,7 @@ CREATE INDEX IF NOT EXISTS idx_shortcuts_sort ON shortcuts (sort_order ASC);
 | **城市与天气** | `auto_locate_city` | 无 | `CityLocation`（并更新配置为 `auto`） |
 | | `search_cities` | `keyword: string` | `CityLocation[]` |
 | | `set_manual_city` | `city: CityLocation` | `AppConfig`（置 `cityMode = "manual"` 并记入 `recentCities`） |
-| | `get_weather` | `forceRefresh: boolean` | `WeatherSnapshot`（含 `scene`, `temp`, `tempMin`, `tempMax`, `feelsLike`, `humidity`, `aqi`, `aqiLevel`, `weatherText`, `isStale`, `fetchedAt`） |
+| | `get_weather` | `forceRefresh: boolean` | `WeatherSnapshot`（含 `scene`, `temp`, `tempMin`, `tempMax`, `feelsLike`, `humidity`, `aqi`, `aqiLevel`, `weatherText`, `isStale`, `fetchedAt` 及 `forecast`，旧缓存的 `forecast` 为 `null`） |
 | | `get_cached_weather` | 无 | `WeatherSnapshot \| null`（仅查询 SQLite，用于冷启动窗景预解码） |
 | **快捷启动** | `list_shortcuts` | 无 | `ShortcutItem[]`（含 `iconDataUrl` 或 `asset://` 本地缓存路径） |
 | | `pick_local_file` | 无 | `PickedTarget \| null`（自动开启 `ignore_blur_lock`） |

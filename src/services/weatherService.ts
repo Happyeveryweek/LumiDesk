@@ -3,6 +3,17 @@ import { listen } from '@tauri-apps/api/event'
 import type { AppConfig, CityLocation } from './configService'
 import type { Scene } from '../theme/weatherQuotes'
 
+export interface WeatherForecast {
+  utcOffsetSeconds: number | null
+  days: Array<{
+    date: string
+    scene: Scene | null
+    weatherText: string | null
+    tempMin: number
+    tempMax: number
+  }>
+}
+
 export interface WeatherSnapshot {
   scene: Scene
   temp: number
@@ -13,6 +24,7 @@ export interface WeatherSnapshot {
   aqi: number | null
   aqiLevel: string | null
   weatherText: string
+  forecast: WeatherForecast | null
   isStale: boolean
   fetchedAt: number
   cityKey: string

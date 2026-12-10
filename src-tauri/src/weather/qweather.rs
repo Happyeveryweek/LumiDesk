@@ -1,4 +1,4 @@
-use super::{client, Scene, WeatherSnapshot};
+use super::{client, ForecastDay, Scene, WeatherForecast, WeatherSnapshot};
 use crate::commands::config::{AppConfig, CityLocation};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::{DateTime, NaiveTime, Utc};
@@ -141,8 +141,10 @@ struct DailyResponse {
 #[serde(rename_all = "camelCase")]
 struct Day {
     fx_date: String,
-    temp_min: String,
-    temp_max: String,
+    temp_min: Option<String>,
+    temp_max: Option<String>,
+    icon_day: Option<String>,
+    text_day: Option<String>,
     sunrise: Option<String>,
     sunset: Option<String>,
 }
@@ -273,16 +275,39 @@ fn snapshot(
                 _ => 2,
             })
     });
+    let days = daily
+        .daily
+        .iter()
+        .take(3)
+        .filter_map(|day| {
+            Some(ForecastDay {
+                date: day.fx_date.parse().ok()?,
+                scene: day.icon_day.as_deref().map(|code| scene(code, true)),
+                weather_text: day
+                    .text_day
+                    .as_deref()
+                    .filter(|text| !text.is_empty())
+                    .map(str::to_owned),
+                temp_min: number(day.temp_min.as_deref()?).ok()?,
+                temp_max: number(day.temp_max.as_deref()?).ok()?,
+            })
+        })
+        .collect();
     Ok(WeatherSnapshot {
         scene: scene(&current.icon, day_at(&current, day)),
         temp: number(&current.temp)?,
         feels_like: number(&current.feels_like)?,
         humidity,
-        temp_min: number(&day.temp_min)?,
-        temp_max: number(&day.temp_max)?,
+        temp_min: number(day.temp_min.as_deref().ok_or(API_ERROR)?)?,
+        temp_max: number(day.temp_max.as_deref().ok_or(API_ERROR)?)?,
         aqi: air.as_ref().and_then(|row| row.aqi),
         aqi_level: air.map(|row| row.category),
         weather_text: current.text,
+        forecast: Some(WeatherForecast {
+            utc_offset_seconds: observation_time(&current.obs_time)
+                .map(|time| time.offset().local_minus_utc()),
+            days,
+        }),
         is_stale: false,
         fetched_at: Utc::now().timestamp(),
         city_key: city.key(),
@@ -307,7 +332,11 @@ mod tests {
         assert!(host("https://example.qweatherapi.com@other.test/").is_err());
     }
     const NOW: &str = r#"{"code":"200","now":{"obsTime":"2026-11-26T20:00+08:00","temp":"14","feelsLike":"12","humidity":"78","icon":"100","text":"晴"}}"#;
-    const DAYS: &str = r#"{"code":"200","daily":[{"fxDate":"2026-11-26","tempMin":"9","tempMax":"18","sunrise":"06:41","sunset":"16:48"}]}"#;
+    const DAYS: &str = r#"{"code":"200","daily":[
+        {"fxDate":"2026-11-26","tempMin":"9","tempMax":"18","sunrise":"06:41","sunset":"16:48","iconDay":"100","textDay":"晴"},
+        {"fxDate":"2026-11-27","tempMin":"2","tempMax":"9","iconDay":"302","textDay":"雷阵雨"},
+        {"fxDate":"2026-11-28","tempMin":"-2","tempMax":"4","iconDay":"400","textDay":"小雪"}
+    ]}"#;
 
     #[test]
     fn parses_v7_weather_and_v1_air_quality() {
@@ -331,6 +360,33 @@ mod tests {
             (14.0, 12.0, 9.0, 18.0, 78.0)
         );
         assert_eq!(result.aqi, Some(42.0));
+        let forecast = result.forecast.unwrap();
+        assert_eq!(forecast.utc_offset_seconds, Some(28800));
+        assert_eq!(forecast.days.len(), 3);
+        assert_eq!(forecast.days[0].scene, Some(Scene::Sunny));
+        assert_eq!(forecast.days[1].scene, Some(Scene::Storm));
+        assert_eq!(forecast.days[2].date.to_string(), "2026-11-28");
+        assert_eq!(forecast.days[2].weather_text.as_deref(), Some("小雪"));
+        assert_eq!(
+            (forecast.days[2].temp_min, forecast.days[2].temp_max),
+            (-2.0, 4.0)
+        );
+    }
+
+    #[test]
+    fn skips_invalid_future_days_without_losing_live_weather() {
+        let bad_day = DAYS.replace(r#""tempMin":"2""#, r#""tempMin":"-""#);
+        let result = snapshot(
+            &AppConfig::default().city,
+            serde_json::from_str(NOW).unwrap(),
+            serde_json::from_str(&bad_day).unwrap(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(result.temp, 14.0);
+        let forecast = result.forecast.unwrap();
+        assert_eq!(forecast.days.len(), 2);
+        assert_eq!(forecast.days[1].date.to_string(), "2026-11-28");
     }
 
     #[test]

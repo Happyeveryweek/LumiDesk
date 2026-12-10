@@ -43,10 +43,28 @@ pub struct WeatherSnapshot {
     pub aqi: Option<f64>,
     pub aqi_level: Option<String>,
     pub weather_text: String,
+    pub forecast: Option<WeatherForecast>,
     pub is_stale: bool,
     pub fetched_at: i64,
     pub city_key: String,
     pub source: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WeatherForecast {
+    pub utc_offset_seconds: Option<i32>,
+    pub days: Vec<ForecastDay>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForecastDay {
+    pub date: chrono::NaiveDate,
+    pub scene: Option<Scene>,
+    pub weather_text: Option<String>,
+    pub temp_min: f64,
+    pub temp_max: f64,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq, Eq)]
@@ -127,6 +145,7 @@ pub async fn get_weather(app: AppHandle, force_refresh: bool) -> Result<WeatherS
     let now = Utc::now().timestamp();
     if let Some(weather) = stored.as_ref().filter(|entry| {
         !force_refresh
+            && entry.forecast.is_some()
             && entry.source == config.weather_provider.as_str()
             && (0..MAX_CACHE_AGE).contains(&(now - entry.fetched_at))
     }) {
@@ -204,6 +223,16 @@ pub async fn search_cities(keyword: String) -> Result<Vec<CityLocation>, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_weather_cache_written_before_forecasts() {
+        let payload = r#"{"scene":"starry","temp":5,"tempMin":-3,"tempMax":9,"feelsLike":3,
+            "humidity":71,"aqi":null,"aqiLevel":null,"weatherText":"晴夜","isStale":false,
+            "fetchedAt":1765385600,"cityKey":"34.83,114.82","source":"open_meteo"}"#;
+        let weather: WeatherSnapshot = serde_json::from_str(payload).unwrap();
+        assert_eq!(weather.temp, 5.0);
+        assert!(weather.forecast.is_none());
+    }
 
     #[test]
     fn wmo_maps_all_six_scenes_and_day_night() {

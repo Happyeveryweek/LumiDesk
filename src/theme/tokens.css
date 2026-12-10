@@ -433,15 +433,24 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .stage-colon { animation: clock-colon 2.2s ease-in-out infinite; }
 @keyframes clock-colon { 50% { opacity: .4; } }
-.temp-cluster { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.temp-cluster {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  padding: 0; border: none; border-radius: var(--radius-control); background: transparent;
+}
+.temp-cluster:hover { box-shadow: 0 0 0 4px var(--weather-pill-hover); background: var(--weather-pill-hover); }
+.weather-hero.no-scene .temp-cluster:hover { box-shadow: 0 0 0 4px var(--surface-input); background: var(--surface-input); }
 .temp-big {
+  display: inline-flex; align-items: center; gap: 4px;
   font-family: var(--font-display); font-size: 28px; font-weight: 600; line-height: 1;
   font-variant-numeric: tabular-nums; color: var(--weather-text-primary); text-shadow: var(--weather-text-shadow);
 }
+.temp-big svg { color: var(--weather-text-secondary); }
+.temp-cluster[aria-pressed="true"] svg { transform: rotate(180deg); }
 .temp-sub { font-size: 11.5px; color: var(--weather-text-secondary); font-variant-numeric: tabular-nums; }
 .weather-hero.no-scene .clock-display,
 .weather-hero.no-scene .temp-big { color: var(--text-primary); text-shadow: none; }
-.weather-hero.no-scene .temp-sub { color: var(--text-secondary); }
+.weather-hero.no-scene .temp-sub,
+.weather-hero.no-scene .temp-big svg { color: var(--text-secondary); }
 
 .weather-poem {
   text-align: left; background: transparent; border: none; padding: 0;
@@ -451,7 +460,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .weather-poem:hover { color: var(--weather-text-primary); }
 .weather-hero.no-scene .weather-poem { color: var(--text-secondary); text-shadow: none; }
 
-.weather-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
+.weather-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(52px, auto); gap: 6px; margin-top: 2px; }
 .metric-box {
   padding: 6px 8px; border-radius: var(--radius-control);
   background: var(--weather-metric-bg); border: 1px solid var(--weather-pill-border);
@@ -467,6 +476,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .weather-hero.no-scene .metric-label { color: var(--text-muted); }
 .weather-hero.no-scene .metric-val { color: var(--text-primary); }
 .weather-hero.no-scene .metric-val.good { color: var(--status-success); }
+.weather-forecast-day { gap: 1px; padding-block: 4px; line-height: 1.1; }
+.weather-forecast-condition { display: flex; align-items: center; gap: 4px; color: var(--weather-text-primary); font-size: 12px; }
+.weather-forecast-condition svg { flex: none; }
+.weather-forecast-condition span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.weather-forecast-empty { grid-column: 1 / -1; align-items: center; justify-content: center; color: var(--weather-text-muted); font-size: 12px; }
+.weather-hero.no-scene .weather-forecast-condition { color: var(--text-primary); }
+.weather-hero.no-scene .weather-forecast-empty { color: var(--text-muted); }
 
 /* ========== 模块 2：今日日历紧凑卡 ========== */
 .calendar-card-wrap { position: relative; flex: 0 0 auto; }

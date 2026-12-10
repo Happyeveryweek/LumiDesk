@@ -1,4 +1,5 @@
-import { act, cleanup, render, renderHook } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, within } from '@testing-library/react'
+import type { WeatherSnapshot } from '../../services/weatherService'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setVisibility, useClock } from '../../stores/runtime'
 import { weatherQuotes } from '../../theme/weatherQuotes'
@@ -52,9 +53,49 @@ describe('weather lifecycle', () => {
     for (const quotes of Object.values(weatherQuotes)) expect(new Set(quotes).size).toBeGreaterThanOrEqual(3)
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     HTMLImageElement.prototype.decode ??= () => Promise.resolve()
-    const status = render(<WeatherStage city="濮阳" now={new Date(2026, 10, 26, 10, 22)} />)
+    const status = render(<WeatherStage city="濮阳" now={new Date(2026, 10, 26, 10, 22)} forecastOpen={false} onToggleForecast={() => {}} />)
     const quote = status.getByRole('button', { name: weatherQuotes.sunny[0] })
     act(() => quote.click())
     expect(quote.textContent).toBe(weatherQuotes.sunny[1])
+  })
+
+  it('switches the metric region to the selected city dates and excludes expired cache days', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const onToggleForecast = vi.fn()
+    const weather: WeatherSnapshot = {
+      scene: 'starry', temp: 5, tempMin: -3, tempMax: 9, feelsLike: 3, humidity: 71,
+      aqi: 171, aqiLevel: '中度', weatherText: '晴夜', isStale: true, fetchedAt: 0,
+      cityKey: '34.83,114.82', source: 'open_meteo',
+      forecast: {
+        utcOffsetSeconds: 28800,
+        days: [
+          { date: '2026-12-10', scene: 'rain', weatherText: '大雨', tempMin: -3, tempMax: 9 },
+          { date: '2026-12-11', scene: 'snow', weatherText: '中雪', tempMin: -5, tempMax: 2 },
+          { date: '2026-12-12', scene: 'sunny', weatherText: '晴', tempMin: -3, tempMax: 7 },
+        ],
+      },
+    }
+    const props = { city: '兰考', now: new Date('2026-12-10T16:05:00Z'), weather, onToggleForecast }
+    const stage = render(<WeatherStage {...props} forecastOpen={false} />)
+    expect(stage.getByText('空气湿度')).toBeTruthy()
+    const toggle = stage.getByRole('button', { name: /^3 天预报/ })
+    fireEvent.click(toggle)
+    expect(onToggleForecast).toHaveBeenCalledOnce()
+
+    stage.rerender(<WeatherStage {...props} forecastOpen />)
+    const forecast = within(stage.getByRole('group', { name: '3 天预报' }))
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    expect(forecast.getByText('今天').getAttribute('datetime')).toBe('2026-12-11')
+    expect(forecast.getByText('中雪')).toBeTruthy()
+    expect(forecast.getByText('最高 2°，最低 -5°')).toBeTruthy()
+    expect(forecast.getByText('后天').getAttribute('datetime')).toBe('2026-12-13')
+    expect(forecast.getByText('暂无预报')).toBeTruthy()
+    expect(forecast.queryByText('大雨')).toBeNull()
+    expect(stage.getByText('晴夜 · 缓存')).toBeTruthy()
+
+    stage.rerender(<WeatherStage {...props} now={new Date('2026-12-13T16:00:00Z')} forecastOpen />)
+    expect(forecast.getByRole('status').textContent).toBe('暂无可用预报')
+    stage.rerender(<WeatherStage {...props} weather={{ ...weather, forecast: null }} forecastOpen loading />)
+    expect(forecast.getByRole('status').textContent).toBe('正在更新预报…')
   })
 })

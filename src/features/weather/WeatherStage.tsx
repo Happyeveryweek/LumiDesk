@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
-import { CloudFog, CloudLightning, CloudRain, MapPin, MoonStar, Snowflake, Sun } from 'lucide-react'
+import { ChevronDown, Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, MapPin, MoonStar, Snowflake, Sun } from 'lucide-react'
 import rain from '../../assets/weather/rain.webp'
 import snow from '../../assets/weather/snow.webp'
 import sunny from '../../assets/weather/sunny.webp'
@@ -11,12 +11,14 @@ import { formatTime, useVisual } from '../../stores/runtime'
 import { sceneNames, weatherQuotes, type Scene } from '../../theme/weatherQuotes'
 import { WeatherCanvasEngine } from './WeatherCanvasEngine'
 import { mainSceneReady } from '../../services/windowService'
+import type { WeatherForecast, WeatherSnapshot } from '../../services/weatherService'
 
 const photos = { rain, snow, sunny, mist, storm, starry }
 const icons = { rain: CloudRain, storm: CloudLightning, snow: Snowflake, sunny: Sun, mist: CloudFog, starry: MoonStar }
+const cloudIcons = new Map([['阴', Cloud], ['多云', CloudSun], ['少云', CloudSun], ['晴间多云', CloudSun]])
 
-export function SceneIcon({ scene }: { scene: Scene }) {
-  const Icon = icons[scene]
+export function SceneIcon({ scene, weatherText }: { scene: Scene; weatherText?: string | null }) {
+  const Icon = cloudIcons.get(weatherText ?? '') ?? icons[scene]
   return <Icon size={14} aria-hidden="true" />
 }
 
@@ -71,19 +73,45 @@ type Props = {
   region?: string
   onCity?: () => void
   onWeather?: () => void
+  forecastOpen: boolean
+  onToggleForecast: () => void
   status?: string
   loading?: boolean
-  weather?: {
-    temp: number; tempMin: number; tempMax: number; feelsLike: number; humidity: number
-    aqi: number | null; aqiLevel: string | null; weatherText: string; isStale: boolean
-  }
+  weather?: WeatherSnapshot
 }
 
 const degrees = (value?: number) => value === undefined ? '—' : `${Math.round(value)}°`
 
-export function WeatherStage({ now, city, region, weather, onCity, onWeather, status, loading }: Props) {
+function ForecastCards({ forecast, now, loading }: { forecast?: WeatherForecast | null; now: Date; loading?: boolean }) {
+  const offset = forecast?.utcOffsetSeconds
+  const cityDate = offset == null ? null : new Date(now.getTime() + offset * 1000)
+  const upcoming = cityDate && ['今天', '明天', '后天'].map((label, index) => {
+    const date = new Date(cityDate)
+    date.setUTCDate(date.getUTCDate() + index)
+    const key = date.toISOString().slice(0, 10)
+    return { label, key, day: forecast?.days.find(day => day.date === key) }
+  })
+  if (!upcoming?.some(({ day }) => day)) {
+    return <div className="metric-box weather-forecast-empty" role="status">{loading ? '正在更新预报…' : '暂无可用预报'}</div>
+  }
+
+  return upcoming.map(({ day, label, key }) => <div className="metric-box weather-forecast-day" key={key}>
+    <time className="metric-label" dateTime={key}>{label}</time>
+    <span className="weather-forecast-condition">
+      {day?.scene && <SceneIcon scene={day.scene} weatherText={day.weatherText} />}
+      <span>{day ? day.weatherText ?? '天气未知' : '暂无预报'}</span>
+    </span>
+    {day && <span className="metric-val">
+      <span aria-hidden="true">{degrees(day.tempMax)} / {degrees(day.tempMin)}</span>
+      <span className="sr-only">最高 {degrees(day.tempMax)}，最低 {degrees(day.tempMin)}</span>
+    </span>}
+  </div>)
+}
+
+export function WeatherStage({ now, city, region, weather, onCity, onWeather, forecastOpen, onToggleForecast, status, loading }: Props) {
   const scene = useVisual(state => state.scene)
   const photoEnabled = useVisual(state => state.weatherPhotoEnabled)
+  const detailsId = useId()
   const [hours, minutes] = formatTime(now).split(':')
   const displayCity = region && !region.endsWith(city) ? `${city} · ${region}` : (region || city)
   const aqiText = weather?.aqi != null ? `AQI ${Math.round(weather.aqi)} ${weather.aqiLevel ?? ''}`.trim() : '—'
@@ -110,25 +138,29 @@ export function WeatherStage({ now, city, region, weather, onCity, onWeather, st
         <time className="clock-display" dateTime={formatTime(now)}>
           {hours}<span className="stage-colon">:</span>{minutes}
         </time>
-        <div className="temp-cluster">
-          <div className="temp-big">{degrees(weather?.temp)}</div>
-          {weather && <div className="temp-sub">最高 {degrees(weather.tempMax)} / 最低 {degrees(weather.tempMin)}</div>}
-        </div>
+        <button className="temp-cluster" type="button" aria-pressed={forecastOpen} aria-controls={detailsId}
+          aria-label={weather ? `3 天预报，当前 ${degrees(weather.temp)}，最高 ${degrees(weather.tempMax)}，最低 ${degrees(weather.tempMin)}` : '3 天预报'}
+          data-tip={forecastOpen ? '返回实况' : '查看 3 天预报'} onClick={onToggleForecast}>
+          <span className="temp-big">{degrees(weather?.temp)}<ChevronDown size={14} aria-hidden="true" /></span>
+          {weather && <span className="temp-sub">最高 {degrees(weather.tempMax)} / 最低 {degrees(weather.tempMin)}</span>}
+        </button>
       </div>
       <Quote key={scene} scene={scene} />
-      <div className="weather-metrics">
-        <div className="metric-box">
-          <span className="metric-label">空气湿度</span>
-          <span className="metric-val">{weather ? `${Math.round(weather.humidity)}%` : '—'}</span>
-        </div>
-        <div className="metric-box">
-          <span className="metric-label">空气质量</span>
-          <span className={`metric-val${aqiGood ? ' good' : ''}`}>{aqiText}</span>
-        </div>
-        <div className="metric-box">
-          <span className="metric-label">体感温度</span>
-          <span className="metric-val">{degrees(weather?.feelsLike)}</span>
-        </div>
+      <div className="weather-metrics" id={detailsId} role="group" aria-label={forecastOpen ? '3 天预报' : '实况指标'}>
+        {forecastOpen ? <ForecastCards forecast={weather?.forecast} now={now} loading={loading} /> : <>
+          <div className="metric-box">
+            <span className="metric-label">空气湿度</span>
+            <span className="metric-val">{weather ? `${Math.round(weather.humidity)}%` : '—'}</span>
+          </div>
+          <div className="metric-box">
+            <span className="metric-label">空气质量</span>
+            <span className={`metric-val${aqiGood ? ' good' : ''}`}>{aqiText}</span>
+          </div>
+          <div className="metric-box">
+            <span className="metric-label">体感温度</span>
+            <span className="metric-val">{degrees(weather?.feelsLike)}</span>
+          </div>
+        </>}
       </div>
     </div>
   </section>
