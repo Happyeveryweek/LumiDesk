@@ -37,6 +37,7 @@ export default function MainView() {
   const mainLocked = useVisual(s => s.mainLocked)
   const scene = useVisual(s => s.scene)
   const city = useVisual(s => s.city)
+  const cityMode = useVisual(s => s.cityMode)
   const ready = useVisual(s => s.configReady)
   const visible = useVisual(s => s.visible)
   const weather = useWeather()
@@ -188,6 +189,7 @@ export default function MainView() {
         now={now}
         city={city.name}
         region={city.region}
+        cityMode={cityMode}
         weather={weather.data ?? undefined}
         onCity={native && ready ? () => setPanel({ type: 'city' }) : undefined}
         onWeather={native && ready ? () => void refreshWeather(true) : undefined}

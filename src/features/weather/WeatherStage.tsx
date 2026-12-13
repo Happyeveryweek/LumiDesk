@@ -71,6 +71,7 @@ type Props = {
   now: Date
   city: string
   region?: string
+  cityMode?: 'auto' | 'manual'
   onCity?: () => void
   onWeather?: () => void
   forecastOpen: boolean
@@ -108,12 +109,13 @@ function ForecastCards({ forecast, now, loading }: { forecast?: WeatherForecast 
   </div>)
 }
 
-export function WeatherStage({ now, city, region, weather, onCity, onWeather, forecastOpen, onToggleForecast, status, loading }: Props) {
+export function WeatherStage({ now, city, region, cityMode = 'auto', weather, onCity, onWeather, forecastOpen, onToggleForecast, status, loading }: Props) {
   const scene = useVisual(state => state.scene)
   const photoEnabled = useVisual(state => state.weatherPhotoEnabled)
   const detailsId = useId()
   const [hours, minutes] = formatTime(now).split(':')
   const displayCity = region && !region.endsWith(city) ? `${city} · ${region}` : (region || city)
+  const cityTip = cityMode === 'manual' ? '手动锁定 · 点击切换或开启自动定位' : '自动定位已开启 · 刷新天气自动跟随'
   const aqiText = weather?.aqi != null ? `AQI ${Math.round(weather.aqi)} ${weather.aqiLevel ?? ''}`.trim() : '—'
   const aqiGood = weather?.aqi != null && weather.aqi <= 100
 
@@ -123,7 +125,7 @@ export function WeatherStage({ now, city, region, weather, onCity, onWeather, fo
     <div className="weather-vignette" />
     <div className="weather-fg">
       <div className="weather-top-row">
-        <button className="weather-pill-btn" type="button" data-tip="切换城市与区县" data-tip-sub={displayCity} data-tip-pos="bottom"
+        <button className="weather-pill-btn" type="button" data-tip={cityTip} data-tip-sub={displayCity} data-tip-pos="bottom"
           onClick={onCity} disabled={!onCity}>
           <MapPin size={13} />
           <span className="city-label-txt">{displayCity}</span>

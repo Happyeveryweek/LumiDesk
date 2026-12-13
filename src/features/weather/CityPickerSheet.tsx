@@ -3,7 +3,7 @@ import { LocateFixed, Search } from 'lucide-react'
 import { SelectField } from '../../components/SelectField'
 import { allProvinces, citiesInProvince, offlineCities, placesInCity, siblingDistricts } from '../../data/cities'
 import type { CityLocation } from '../../services/configService'
-import { autoLocateCity, searchCities, setManualCity } from '../../services/weatherService'
+import { autoLocateCity, searchCities, setCityMode, setManualCity } from '../../services/weatherService'
 import { useVisual } from '../../stores/runtime'
 import { Sheet } from '../Sheet'
 
@@ -75,13 +75,30 @@ export function CityPickerSheet({ onClose }: { onClose: () => void }) {
     setError('')
     void autoLocateCity().then(onClose).catch(reason => setError(String(reason))).finally(() => setLocating(false))
   }
+  const toggleAuto = (enabled: boolean) => {
+    setError('')
+    if (!enabled) {
+      void setCityMode('manual').catch(reason => setError(String(reason)))
+      return
+    }
+    setLocating(true)
+    void setCityMode('auto')
+      .then(() => autoLocateCity())
+      .catch(reason => setError(String(reason)))
+      .finally(() => setLocating(false))
+  }
 
   return <Sheet title={<>选择城市与区县 <span className="badge accent">{mode === 'manual' ? '手动锁定' : '自动定位'}</span></>} onClose={onClose}>
     <div className="set-box">
+      <label className="set-row">
+        <span>自动定位当前位置<small>开启后，即使手动选择城市，启动或刷新天气时也会按 IP 自动跟随</small></span>
+        <input className="switch" type="checkbox" checked={mode === 'auto'} disabled={locating}
+          onChange={e => toggleAuto(e.target.checked)} />
+      </label>
       <div className="set-row">
-        <div>自动定位当前位置<small>网络 IP 定位到地级市，可在下方精准切换区县</small></div>
+        <span>立即获取当前位置<small>通过网络 IP 定位到当前地级市，并开启自动跟随</small></span>
         <button className="btn-primary" type="button" disabled={locating} onClick={locate}>
-          <LocateFixed size={13} /> {locating ? '定位中…' : '自动定位'}
+          <LocateFixed size={13} /> {locating ? '定位中…' : '立即定位'}
         </button>
       </div>
     </div>

@@ -34,6 +34,7 @@ export interface WeatherSnapshot {
 export const getWeather = (forceRefresh: boolean) => invoke<WeatherSnapshot>('get_weather', { forceRefresh })
 export const getCachedWeather = () => invoke<WeatherSnapshot | null>('get_cached_weather')
 export const autoLocateCity = () => invoke<CityLocation>('auto_locate_city')
+export const setCityMode = (mode: AppConfig['cityMode']) => invoke<AppConfig>('set_city_mode', { mode })
 export const searchCities = (keyword: string) => invoke<CityLocation[]>('search_cities', { keyword })
 export const setManualCity = (city: CityLocation) => invoke<AppConfig>('set_manual_city', { city })
 export const observeWeather = (update: (weather: WeatherSnapshot) => void) =>

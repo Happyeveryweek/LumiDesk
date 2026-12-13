@@ -506,6 +506,22 @@ pub fn select_city(
     Ok(view)
 }
 
+pub fn set_city_mode(app: &AppHandle, mode: CityMode) -> Result<ConfigView, String> {
+    let state = app.try_state::<ConfigState>().ok_or("本地配置初始化失败")?;
+    let mut config = state.config.lock().unwrap();
+    if config.city_mode == mode {
+        return Ok(public(config.clone()));
+    }
+    let mut next = config.clone();
+    next.city_mode = mode;
+    state.persist(&next)?;
+    *config = next.clone();
+    drop(config);
+    let view = public(next);
+    let _ = app.emit("lumi://config-changed", &view);
+    Ok(view)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

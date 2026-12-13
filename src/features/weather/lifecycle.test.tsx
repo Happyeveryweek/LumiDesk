@@ -1,8 +1,10 @@
 import { act, cleanup, fireEvent, render, renderHook, within } from '@testing-library/react'
+import * as weatherService from '../../services/weatherService'
 import type { WeatherSnapshot } from '../../services/weatherService'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setVisibility, useClock } from '../../stores/runtime'
+import { setVisibility, useClock, useVisual } from '../../stores/runtime'
 import { weatherQuotes } from '../../theme/weatherQuotes'
+import { CityPickerSheet } from './CityPickerSheet'
 import { createWeatherLoop } from './WeatherCanvasEngine'
 import { WeatherStage } from './WeatherStage'
 
@@ -97,5 +99,40 @@ describe('weather lifecycle', () => {
     expect(forecast.getByRole('status').textContent).toBe('暂无可用预报')
     stage.rerender(<WeatherStage {...props} weather={{ ...weather, forecast: null }} forecastOpen loading />)
     expect(forecast.getByRole('status').textContent).toBe('正在更新预报…')
+  })
+
+  it('exposes auto vs manual city mode in the city button tooltip', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const stage = render(<WeatherStage city="郑州" region="河南省 · 郑州市" cityMode="auto" now={new Date(2026, 11, 13, 13, 20)} forecastOpen={false} onToggleForecast={() => {}} />)
+    const cityBtn = stage.getByRole('button', { name: '郑州 · 河南省 · 郑州市' })
+    expect(cityBtn.getAttribute('data-tip')).toContain('自动定位')
+
+    stage.rerender(<WeatherStage city="兰考" region="河南省 · 开封市" cityMode="manual" now={new Date(2026, 11, 13, 13, 20)} forecastOpen={false} onToggleForecast={() => {}} />)
+    expect(stage.getByRole('button', { name: '兰考 · 河南省 · 开封市' }).getAttribute('data-tip')).toContain('手动锁定')
+  })
+
+  it('toggles auto-locate switch via setCityMode without turning it off on city selection', async () => {
+    useVisual.setState({
+      cityMode: 'auto',
+      city: { name: '郑州', region: '河南省 · 郑州市', lat: 34.758, lon: 113.665 },
+      recentCities: [],
+    })
+    const setModeSpy = vi.spyOn(weatherService, 'setCityMode').mockResolvedValue({} as never)
+    const locateSpy = vi.spyOn(weatherService, 'autoLocateCity').mockResolvedValue({
+      name: '郑州', region: '河南省 · 郑州市', lat: 34.758, lon: 113.665,
+    })
+
+    const sheet = render(<CityPickerSheet onClose={() => {}} />)
+    const toggle = sheet.getByRole('checkbox', { name: /自动定位当前位置/ }) as HTMLInputElement
+    expect(toggle.checked).toBe(true)
+
+    fireEvent.click(toggle)
+    expect(setModeSpy).toHaveBeenCalledWith('manual')
+
+    act(() => useVisual.setState({ cityMode: 'manual' }))
+    fireEvent.click(sheet.getByRole('checkbox', { name: /自动定位当前位置/ }))
+    expect(setModeSpy).toHaveBeenCalledWith('auto')
+    await Promise.resolve()
+    expect(locateSpy).toHaveBeenCalledOnce()
   })
 })

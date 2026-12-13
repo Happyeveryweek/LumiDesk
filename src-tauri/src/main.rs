@@ -113,10 +113,10 @@ fn main() {
             config::initialize_autostart(app.handle());
             config::register_default_hotkey(app.handle());
             manager::initialize(app.handle())?;
-            if first_launch {
+            if first_launch || config::current(app.handle()).city_mode == config::CityMode::Auto {
                 let task = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
-                    let _ = weather::locate(task, true).await;
+                    let _ = weather::auto_refresh_location(task, first_launch, true).await;
                 });
             }
             Ok(())
@@ -160,6 +160,7 @@ fn main() {
             dialogs::pick_local_folder,
             calendar::get_holidays_override,
             weather::auto_locate_city,
+            weather::set_city_mode,
             weather::search_cities,
             weather::set_manual_city,
             weather::get_weather,
