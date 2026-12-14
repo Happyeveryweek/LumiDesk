@@ -1,8 +1,25 @@
 import { useState, type ReactNode } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
+import { Heart, X } from 'lucide-react'
 import { SelectField } from '../../components/SelectField'
+import {
+  removeFavoriteQuote,
+  removeFavoriteWallpaper,
+  resolvePhotoSourceLabel,
+  resolveQuoteSourceLabel,
+  selectFavoriteQuote,
+  selectFavoriteWallpaper,
+  useAmbient,
+} from '../../stores/ambient'
 import { updateConfig, useVisual, type Appearance, type Intensity, type ThemeName } from '../../stores/runtime'
-import { openDataDirectory, type ConfigPatch, type EdgeTriggerMode } from '../../services/configService'
+import {
+  openDataDirectory,
+  type AmbientRotation,
+  type ConfigPatch,
+  type EdgeTriggerMode,
+  type QuoteSource,
+  type WallpaperSource,
+} from '../../services/configService'
 import { exportBackup, importBackup } from '../../services/todoService'
 import { refreshWorkspace } from '../../stores/workspace'
 import { Sheet } from '../Sheet'
@@ -22,9 +39,31 @@ const providerOptions = [
   { value: 'open_meteo', label: 'Open-Meteo（免 Key）' },
   { value: 'qweather', label: '和风天气' },
 ] as const
+const wallpaperSourceOptions: { value: WallpaperSource; label: string }[] = [
+  { value: 'bing', label: '必应风景精选' },
+  { value: 'builtin', label: '内置天气实景' },
+  { value: 'favorites', label: '仅看我的收藏' },
+]
+const quoteSourceOptions: { value: QuoteSource; label: string }[] = [
+  { value: 'mixed', label: '混合随机' },
+  { value: 'builtin', label: '内置治愈句' },
+  { value: 'hitokoto', label: 'Hitokoto 一言' },
+  { value: 'jinrishici', label: '今日诗词' },
+  { value: 'favorites', label: '仅看我的收藏' },
+]
+const rotationOptions: { value: AmbientRotation; label: string }[] = [
+  { value: 'off', label: '关闭' },
+  { value: '15m', label: '每 15 分钟' },
+  { value: '30m', label: '每 30 分钟' },
+  { value: '1h', label: '每 1 小时' },
+  { value: 'period', label: '早中晚夜' },
+  { value: 'daily', label: '每天' },
+]
 
 export function SettingsSheet({ onClose, children }: { onClose: () => void; children?: ReactNode }) {
   const config = useVisual()
+  const favoriteWallpapers = useAmbient(s => s.favoriteWallpapers)
+  const favoriteQuotes = useAmbient(s => s.favoriteQuotes)
   const [hotkey, setHotkey] = useState(config.hotkey)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -32,6 +71,8 @@ export function SettingsSheet({ onClose, children }: { onClose: () => void; chil
   const [provider, setProvider] = useState(config.weatherProvider)
   const [replace, setReplace] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [favoritesOpen, setFavoritesOpen] = useState(false)
+  const [favoriteTab, setFavoriteTab] = useState<'wallpapers' | 'quotes'>('wallpapers')
 
   const change = (patch: ConfigPatch) => {
     setError('')
@@ -86,6 +127,78 @@ export function SettingsSheet({ onClose, children }: { onClose: () => void; chil
         <span>粒子视觉强度</span>
         <SelectField label="粒子视觉强度" value={config.weatherFxIntensity} options={intensityOptions}
           onChange={weatherFxIntensity => change({ weatherFxIntensity })} />
+      </div>}
+    </div>
+
+    <div className="set-group-title">治愈背景、语句与收藏</div>
+    <div className="set-box">
+      <div className="set-row">
+        <span>背景图源<small>仅保留纯风景并优先匹配当前天气，缺失时自动回落内置天气实景</small></span>
+        <SelectField label="背景图源" value={config.wallpaperSource} options={wallpaperSourceOptions}
+          onChange={wallpaperSource => change({ wallpaperSource })} />
+      </div>
+      <div className="set-row">
+        <span>治愈语句源<small>断网时自动平滑回落至本地 108 句治愈文案</small></span>
+        <SelectField label="治愈语句源" value={config.quoteSource} options={quoteSourceOptions}
+          onChange={quoteSource => change({ quoteSource })} />
+      </div>
+      <div className="set-row">
+        <span>自动轮换周期<small>隐藏窗口零后台耗电，唤出时按周期无感换新</small></span>
+        <SelectField label="自动轮换周期" value={config.ambientRotation} options={rotationOptions}
+          onChange={ambientRotation => change({ ambientRotation })} />
+      </div>
+      <div className="set-row">
+        <span>我的本地收藏<small>已收藏 {favoriteWallpapers.length} 张风景 · {favoriteQuotes.length} 条语句</small></span>
+        <button className="btn-ghost" type="button" aria-expanded={favoritesOpen}
+          onClick={() => setFavoritesOpen(open => !open)}>
+          <Heart size={12} aria-hidden="true" />
+          <span>{favoritesOpen ? '收起' : '管理'}</span>
+        </button>
+      </div>
+      {favoritesOpen && <div className="favorites-panel">
+        <div className="filter-pills">
+          <button type="button" className={`pill-btn${favoriteTab === 'wallpapers' ? ' active' : ''}`}
+            aria-pressed={favoriteTab === 'wallpapers'} onClick={() => setFavoriteTab('wallpapers')}>
+            风景 ({favoriteWallpapers.length})
+          </button>
+          <button type="button" className={`pill-btn${favoriteTab === 'quotes' ? ' active' : ''}`}
+            aria-pressed={favoriteTab === 'quotes'} onClick={() => setFavoriteTab('quotes')}>
+            语句 ({favoriteQuotes.length})
+          </button>
+        </div>
+        {favoriteTab === 'wallpapers' ? (
+          favoriteWallpapers.length ? <div className="favorites-list">
+            {favoriteWallpapers.map(item => <div className="favorite-row" key={item.id}>
+              <button type="button" className="favorite-pick" onClick={() => {
+                void selectFavoriteWallpaper(item)
+                setStatus(`已切换至「${item.title}」`)
+              }}>
+                <span className="favorite-title">{item.title}</span>
+                <small>{resolvePhotoSourceLabel(item.source)}</small>
+              </button>
+              <button type="button" className="mini-action-btn" aria-label={`取消收藏 ${item.title}`}
+                data-tip="取消收藏" onClick={() => void removeFavoriteWallpaper(item).catch(reason => setError(String(reason)))}>
+                <X size={12} />
+              </button>
+            </div>)}
+          </div> : <p className="status-text">悬停天气卡片点击心形图标，即可把喜欢的风景永久收藏到本地。</p>
+        ) : (
+          favoriteQuotes.length ? <div className="favorites-list">
+            {favoriteQuotes.map(item => <div className="favorite-row" key={item.id}>
+              <button type="button" className="favorite-pick" onClick={() => {
+                selectFavoriteQuote(item)
+                setStatus('已切换至该收藏语句')
+              }}>
+                <span className="favorite-title">{item.text}</span>
+                <small>{item.author ? `${item.author} · ` : ''}{resolveQuoteSourceLabel(item.source)}</small>
+              </button>
+              <button type="button" className="mini-action-btn" aria-label={`取消收藏 ${item.text}`}
+                data-tip="取消收藏" onClick={() => void removeFavoriteQuote(item).catch(reason => setError(String(reason)))}>
+                <X size={12} />
+              </button>
+            </div>)}
+          </div> : <p className="status-text">点击语句旁的心形图标，即可将打动你的治愈短句收藏下来。</p>
+        )}
       </div>}
     </div>
 

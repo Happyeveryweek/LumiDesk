@@ -183,10 +183,15 @@ fn upsert(db: &Database, input: UpsertTodoInput) -> Result<TodoItem, String> {
                 params![title,tag,note,input.priority,due_date,due_time,time,id])?;
             read(&tx, &id)?
         } else {
+            let next_order: i64 = tx.query_row(
+                "SELECT COALESCE(MIN(sort_order), 1) - 1 FROM todos",
+                [],
+                |row| row.get(0),
+            )?;
             let row = TodoItem {
                 id: Uuid::new_v4().to_string(), title: title.to_owned(), tag, note,
                 priority: input.priority, pinned: false, due_date, due_time, is_completed: false,
-                completed_at: None, sort_order: 0, created_at: time, updated_at: time,
+                completed_at: None, sort_order: next_order, created_at: time, updated_at: time,
             };
             insert(&tx, &row, false)?;
             row
@@ -253,6 +258,28 @@ pub fn clear_completed_todos(app: AppHandle, db: State<'_, Database>) -> Result<
     Ok(count)
 }
 
+fn reorder(db: &Database, ids: &[String]) -> Result<(), String> {
+    if ids.iter().any(|id| id.is_empty() || id.len() > 128) {
+        return Err("待办排序参数无效".into());
+    }
+    let time = Utc::now().timestamp();
+    db.query(|conn| {
+        let tx = conn.transaction()?;
+        for (index, id) in ids.iter().enumerate() {
+            tx.execute(
+                "UPDATE todos SET sort_order=?1, updated_at=?2 WHERE id=?3",
+                params![index as i64, time, id],
+            )?;
+        }
+        tx.commit()
+    })
+}
+
+#[tauri::command]
+pub fn reorder_todos(db: State<'_, Database>, ids: Vec<String>) -> Result<(), String> {
+    reorder(&db, &ids)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -297,5 +324,12 @@ mod tests {
         assert!(multiline.title.contains('\n'));
         assert!(validate_fields(&"字".repeat(2000), None, None, 1, None, None).is_ok());
         assert!(validate_fields(&"字".repeat(2001), None, None, 1, None, None).is_err());
+
+        reorder(&db, &[multiline.id.clone(), todo.id.clone()]).unwrap();
+        let rows = db.query(|conn| all(conn)).unwrap();
+        let by_id: std::collections::HashMap<_, _> = rows.into_iter().map(|r| (r.id.clone(), r.sort_order)).collect();
+        assert_eq!(by_id.get(&multiline.id), Some(&0));
+        assert_eq!(by_id.get(&todo.id), Some(&1));
+        assert!(reorder(&db, &[String::new()]).is_err());
     }
 }

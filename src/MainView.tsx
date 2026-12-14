@@ -18,6 +18,7 @@ import { enterMini, hideMain, observeDragOver, observeOpenPanel, setBlurPinned, 
 import { holidaysOverride } from './services/calendarService'
 import { observeShortcutDrop, type PickedTarget } from './services/shortcutService'
 import type { TodoItem } from './services/todoService'
+import { useAmbientLifecycle } from './stores/ambient'
 import { updateConfig, useClock, useVisual } from './stores/runtime'
 import { refreshWeather, useWeather } from './stores/weather'
 import { refreshWorkspace, useTodos } from './stores/workspace'
@@ -33,6 +34,7 @@ let shortcutSerial = 0
 export default function MainView() {
   const native = isTauri()
   const now = useClock()
+  useAmbientLifecycle()
   const layer = useVisual(s => s.layer)
   const mainLocked = useVisual(s => s.mainLocked)
   const scene = useVisual(s => s.scene)
@@ -111,9 +113,12 @@ export default function MainView() {
     return <MiniWidgetView
       now={now}
       city={city.name}
+      region={city.region}
       lunarShort={`农历${todayDetail.lunarDate}`}
       todoCount={totalPending}
       weather={weather.data ?? undefined}
+      weatherLoading={weather.loading}
+      onRefreshWeather={native && ready ? () => void refreshWeather(true) : undefined}
     />
   }
 

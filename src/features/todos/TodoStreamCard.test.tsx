@@ -13,7 +13,8 @@ vi.mock('@tauri-apps/api/core', async importOriginal => {
 import MainView from '../../MainView'
 import type { TodoItem } from '../../services/todoService'
 import { useTodos } from '../../stores/workspace'
-import { presetDate, selectTodos, summarizeTodoTitle } from './todoModel'
+import { presetDate, reorderTodoIds, selectTodos, summarizeTodoTitle } from './todoModel'
+import { useVisual } from '../../stores/runtime'
 import { TodoEditSheet } from './TodoEditSheet'
 import { TodoStreamCard } from './TodoStreamCard'
 
@@ -45,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   useTodos.setState({ items: [] })
+  useVisual.setState({ todoSortMode: 'smart' })
   vi.restoreAllMocks()
 })
 
@@ -257,5 +259,49 @@ describe('todo filters and TodoStreamCard', () => {
     expect(view.getByRole('button', { name: '今日' }).getAttribute('aria-pressed')).toBe('false')
     expect(view.getByText('历史未办任务')).toBeTruthy()
     expect(view.queryByText('已完成任务')).toBeNull()
+  })
+
+  it('sorts todos by due, priority, created_desc, created_asc, and manual sortOrder', () => {
+    const items = [
+      makeTodo('early-low', { dueDate: '2026-11-28', priority: 0, createdAt: 100, sortOrder: 2 }),
+      makeTodo('late-high', { dueDate: '2026-12-05', priority: 2, createdAt: 300, sortOrder: 0 }),
+      makeTodo('mid-mid', { dueDate: '2026-11-30', priority: 1, createdAt: 200, sortOrder: 1 }),
+    ]
+
+    expect(selectTodos(items, 'pending', '2026-11-30', null, '', 'due').map(t => t.id)).toEqual(['early-low', 'mid-mid', 'late-high'])
+    expect(selectTodos(items, 'pending', '2026-11-30', null, '', 'priority').map(t => t.id)).toEqual(['late-high', 'mid-mid', 'early-low'])
+    expect(selectTodos(items, 'pending', '2026-11-30', null, '', 'created_desc').map(t => t.id)).toEqual(['late-high', 'mid-mid', 'early-low'])
+    expect(selectTodos(items, 'pending', '2026-11-30', null, '', 'created_asc').map(t => t.id)).toEqual(['early-low', 'mid-mid', 'late-high'])
+    expect(selectTodos(items, 'pending', '2026-11-30', null, '', 'manual').map(t => t.id)).toEqual(['late-high', 'mid-mid', 'early-low'])
+
+    const manualVisible = selectTodos(items, 'pending', '2026-11-30', null, '', 'manual')
+    expect(reorderTodoIds(items, manualVisible, 'early-low', 'late-high')).toEqual(['early-low', 'late-high', 'mid-mid'])
+  })
+
+  it('lets user switch sort mode via toolbar popup and exposes drag handles in manual mode', () => {
+    useTodos.setState({
+      items: [
+        makeTodo('a', { title: '先建任务', dueDate: '2026-12-02', priority: 1, createdAt: 10, sortOrder: 1 }),
+        makeTodo('b', { title: '后建高优', dueDate: '2026-12-01', priority: 2, createdAt: 20, sortOrder: 0 }),
+      ],
+    })
+    const view = render(
+      <TodoStreamCard
+        now={new Date(2026, 10, 30, 8, 37)}
+        filter="pending"
+        selected={null}
+        focus={0}
+        onFilter={vi.fn()}
+        onEdit={vi.fn()}
+      />,
+    )
+
+    const sortBtn = view.getByRole('button', { name: '排序方式，当前默认综合' })
+    fireEvent.click(sortBtn)
+    const menu = view.getByRole('listbox', { name: '待办排序方式' })
+    fireEvent.click(within(menu).getByRole('option', { name: '手动拖拽' }))
+
+    expect(useVisual.getState().todoSortMode).toBe('manual')
+    expect(view.getByRole('button', { name: '拖动排序 后建高优' })).toBeTruthy()
   })
 })

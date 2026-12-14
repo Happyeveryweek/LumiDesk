@@ -29,8 +29,21 @@ CREATE TABLE IF NOT EXISTS weather_cache (
   city_key TEXT PRIMARY KEY, city_name TEXT NOT NULL, latitude REAL NOT NULL,
   longitude REAL NOT NULL, provider TEXT NOT NULL, payload_json TEXT NOT NULL, fetched_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS favorite_wallpapers (
+  id TEXT PRIMARY KEY, source TEXT NOT NULL, title TEXT NOT NULL, credit TEXT,
+  scene TEXT, file_name TEXT, asset_key TEXT, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS favorite_quotes (
+  id TEXT PRIMARY KEY, text TEXT NOT NULL UNIQUE, author TEXT,
+  source TEXT NOT NULL, scene TEXT, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS blocked_wallpapers (
+  id TEXT PRIMARY KEY, created_at INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_todos_query ON todos (is_completed, pinned DESC, due_date, priority DESC);
 CREATE INDEX IF NOT EXISTS idx_shortcuts_sort ON shortcuts (sort_order ASC);
+CREATE INDEX IF NOT EXISTS idx_favorite_wallpapers_created ON favorite_wallpapers (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_favorite_quotes_created ON favorite_quotes (created_at DESC);
 ";
 
 pub struct Database {

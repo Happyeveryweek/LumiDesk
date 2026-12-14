@@ -39,6 +39,10 @@ pub struct AppConfig {
     pub weather_photo_enabled: bool,
     pub weather_fx_enabled: bool,
     pub weather_fx_intensity: String,
+    pub todo_sort_mode: String,
+    pub wallpaper_source: String,
+    pub quote_source: String,
+    pub ambient_rotation: String,
     pub fullscreen_silence: bool,
     pub auto_start: bool,
     pub weather_provider: WeatherProvider,
@@ -74,6 +78,10 @@ impl Default for AppConfig {
             weather_photo_enabled: true,
             weather_fx_enabled: true,
             weather_fx_intensity: "normal".into(),
+            todo_sort_mode: "smart".into(),
+            wallpaper_source: "bing".into(),
+            quote_source: "mixed".into(),
+            ambient_rotation: "1h".into(),
             fullscreen_silence: true,
             auto_start: false,
             weather_provider: WeatherProvider::OpenMeteo,
@@ -183,6 +191,10 @@ pub struct ConfigPatch {
     weather_photo_enabled: Option<bool>,
     weather_fx_enabled: Option<bool>,
     weather_fx_intensity: Option<String>,
+    todo_sort_mode: Option<String>,
+    wallpaper_source: Option<String>,
+    quote_source: Option<String>,
+    ambient_rotation: Option<String>,
     fullscreen_silence: Option<bool>,
     auto_start: Option<bool>,
     weather_provider: Option<WeatherProvider>,
@@ -210,6 +222,30 @@ impl ConfigState {
             .to_owned();
         if !matches!(config.edge_trigger_mode.as_str(), "hover" | "click") {
             config.edge_trigger_mode = "hover".into();
+        }
+        if !matches!(
+            config.todo_sort_mode.as_str(),
+            "smart" | "due" | "priority" | "created_desc" | "created_asc" | "manual"
+        ) {
+            config.todo_sort_mode = "smart".into();
+        }
+        if !matches!(
+            config.wallpaper_source.as_str(),
+            "builtin" | "bing" | "favorites"
+        ) {
+            config.wallpaper_source = "bing".into();
+        }
+        if !matches!(
+            config.quote_source.as_str(),
+            "builtin" | "hitokoto" | "jinrishici" | "mixed" | "favorites"
+        ) {
+            config.quote_source = "mixed".into();
+        }
+        if !matches!(
+            config.ambient_rotation.as_str(),
+            "off" | "15m" | "30m" | "1h" | "period" | "daily"
+        ) {
+            config.ambient_rotation = "1h".into();
         }
         config.edge_hover_delay_ms = config.edge_hover_delay_ms.clamp(80, 1000);
         config.glass_opacity = if config.glass_opacity.is_finite() {
@@ -317,6 +353,10 @@ fn save_config_now(app: AppHandle, patch: ConfigPatch) -> Result<ConfigView, Str
         weather_photo_enabled,
         weather_fx_enabled,
         weather_fx_intensity,
+        todo_sort_mode,
+        wallpaper_source,
+        quote_source,
+        ambient_rotation,
         fullscreen_silence,
         auto_start,
         weather_provider,
@@ -336,6 +376,22 @@ fn save_config_now(app: AppHandle, patch: ConfigPatch) -> Result<ConfigView, Str
         || !matches!(
             next.weather_fx_intensity.as_str(),
             "soft" | "normal" | "rich"
+        )
+        || !matches!(
+            next.todo_sort_mode.as_str(),
+            "smart" | "due" | "priority" | "created_desc" | "created_asc" | "manual"
+        )
+        || !matches!(
+            next.wallpaper_source.as_str(),
+            "builtin" | "bing" | "favorites"
+        )
+        || !matches!(
+            next.quote_source.as_str(),
+            "builtin" | "hitokoto" | "jinrishici" | "mixed" | "favorites"
+        )
+        || !matches!(
+            next.ambient_rotation.as_str(),
+            "off" | "15m" | "30m" | "1h" | "period" | "daily"
         )
         || !(0.68..=0.96).contains(&next.glass_opacity)
         || !(80..=1000).contains(&next.edge_hover_delay_ms)

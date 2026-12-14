@@ -37,8 +37,8 @@ pub const SIDEBAR_MIN_HEIGHT: f64 = 560.0;
 pub const SIDEBAR_MARGIN_RIGHT: f64 = 0.0;
 pub const SIDEBAR_MARGIN_VERTICAL: f64 = 12.0;
 
-pub const MINI_WIDTH: f64 = 252.0;
-pub const MINI_HEIGHT: f64 = 104.0;
+pub const MINI_WIDTH: f64 = 288.0;
+pub const MINI_HEIGHT: f64 = 132.0;
 pub const MINI_MARGIN: f64 = 16.0;
 
 pub const EDGE_WIDTH: f64 = 14.0;
@@ -436,10 +436,10 @@ mod tests {
             right: 1920,
             bottom: 1032,
         };
-        assert_eq!(mini_rect(area, 1.0, None), (1652, 16, 252, 104));
+        assert_eq!(mini_rect(area, 1.0, None), (1616, 16, 288, 132));
         assert_eq!(
             mini_rect(area, 1.0, Some(WindowPosition { x: 2500, y: 1200 })),
-            (1668, 928, 252, 104)
+            (1632, 900, 288, 132)
         );
     }
 

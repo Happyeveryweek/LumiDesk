@@ -6,7 +6,7 @@ mod storage;
 mod weather;
 mod window;
 
-use commands::{calendar, config, dialogs, todos};
+use commands::{ambient, calendar, config, dialogs, todos};
 use storage::{backup, db::Database};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -179,6 +179,15 @@ fn main() {
             todos::toggle_pin_todo,
             todos::delete_todo,
             todos::clear_completed_todos,
+            todos::reorder_todos,
+            ambient::fetch_bing_wallpapers,
+            ambient::load_wallpaper_data,
+            ambient::list_favorite_wallpapers,
+            ambient::toggle_favorite_wallpaper,
+            ambient::block_wallpaper,
+            ambient::fetch_online_quote,
+            ambient::list_favorite_quotes,
+            ambient::toggle_favorite_quote,
             backup::export_backup_json,
             backup::import_backup_json,
         ])

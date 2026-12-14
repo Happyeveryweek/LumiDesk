@@ -4,6 +4,10 @@ import type { Appearance, Intensity } from '../stores/runtime'
 
 export type WindowPosition = { x: number; y: number }
 export type EdgeTriggerMode = 'hover' | 'click'
+export type TodoSortMode = 'smart' | 'due' | 'priority' | 'created_desc' | 'created_asc' | 'manual'
+export type WallpaperSource = 'builtin' | 'bing' | 'favorites'
+export type QuoteSource = 'builtin' | 'hitokoto' | 'jinrishici' | 'mixed' | 'favorites'
+export type AmbientRotation = 'off' | '15m' | '30m' | '1h' | 'period' | 'daily'
 
 export interface AppConfig {
   edgeTriggerEnabled: boolean
@@ -22,6 +26,10 @@ export interface AppConfig {
   weatherPhotoEnabled: boolean
   weatherFxEnabled: boolean
   weatherFxIntensity: Intensity
+  todoSortMode: TodoSortMode
+  wallpaperSource: WallpaperSource
+  quoteSource: QuoteSource
+  ambientRotation: AmbientRotation
   fullscreenSilence: boolean
   autoStart: boolean
   weatherProvider: 'open_meteo' | 'qweather'

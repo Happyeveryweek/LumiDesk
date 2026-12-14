@@ -27,6 +27,7 @@ export const toggleTodo = (id: string) => invoke<TodoItem>('toggle_todo', { id }
 export const togglePinTodo = (id: string) => invoke<TodoItem>('toggle_pin_todo', { id })
 export const deleteTodo = (id: string) => invoke<void>('delete_todo', { id })
 export const clearCompletedTodos = () => invoke<number>('clear_completed_todos')
+export const reorderTodos = (ids: string[]) => invoke<void>('reorder_todos', { ids })
 export const activeTodoCount = () => invoke<number>('get_active_todo_count')
 export const observeTodoCount = (update: (count: number) => void) =>
   listen<{ activeCount: number }>('lumi://todos-changed', ({ payload }) => update(payload.activeCount))
