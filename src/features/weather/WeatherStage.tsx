@@ -161,8 +161,8 @@ export function WeatherStage({ now, city, region, cityMode = 'auto', weather, on
 
   return <section className={`weather-hero${photoEnabled ? '' : ' no-scene'}`} aria-label="天气氛围窗景">
     <ScenePhotos scene={scene} />
-    <WeatherCanvasEngine scene={scene} />
     <div className="weather-vignette" />
+    <WeatherCanvasEngine scene={scene} weatherText={weather?.weatherText} />
     <div className="weather-fg">
       <div className="weather-top-row">
         <button className="weather-pill-btn" type="button" data-tip={cityTip} data-tip-sub={displayCity} data-tip-pos="bottom"

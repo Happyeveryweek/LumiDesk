@@ -259,7 +259,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .mini-widget:active { cursor: grabbing; }
 .mini-vignette {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  pointer-events: none; z-index: 2; background: var(--weather-vignette);
+  pointer-events: none; z-index: 1; background: var(--weather-vignette);
 }
 .mini-widget.no-scene .mini-vignette { opacity: 0; }
 .mini-fg {
@@ -472,8 +472,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   0% { transform: scale(1.02) translate(0, 0); }
   100% { transform: scale(1.09) translate(-1.4%, -1.4%); }
 }
-.weather-canvas { z-index: 1; }
-.weather-vignette { z-index: 2; background: var(--weather-vignette); }
+.weather-vignette { z-index: 1; background: var(--weather-vignette); }
+.weather-canvas { z-index: 2; }
 .weather-fg { position: relative; z-index: 3; padding: 11px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
 .weather-top-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .weather-top-right { display: flex; align-items: center; gap: 4px; flex: none; }

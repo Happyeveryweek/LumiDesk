@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setVisibility, useClock, useVisual } from '../../stores/runtime'
 import { weatherQuotes } from '../../theme/weatherQuotes'
 import { CityPickerSheet } from './CityPickerSheet'
-import { createWeatherLoop } from './WeatherCanvasEngine'
+import { createWeatherLoop, resolveEffectMode, resolveWeatherScale } from './WeatherCanvasEngine'
 import { WeatherStage } from './WeatherStage'
 
 afterEach(() => {
@@ -30,8 +30,33 @@ describe('weather lifecycle', () => {
     expect(document.documentElement.dataset.visible).toBe('false')
     setVisibility(true)
     expect(request).toHaveBeenCalledTimes(2)
+    expect(dispose).toBeTypeOf('function')
     dispose()
     expect(cancel).toHaveBeenCalledTimes(2)
+  })
+
+  it('distinguishes cloudy sky from clear sunny and scales particle density by weather intensity', () => {
+    expect(resolveEffectMode('sunny', '多云')).toBe('cloudy')
+    expect(resolveEffectMode('sunny', '晴间多云')).toBe('cloudy')
+    expect(resolveEffectMode('sunny', '阴')).toBe('cloudy')
+    expect(resolveEffectMode('sunny', '晴')).toBe('sunny')
+    expect(resolveEffectMode('snow', '中雪')).toBe('snow')
+    expect(resolveEffectMode('mist', '雾')).toBe('mist')
+
+    expect(resolveWeatherScale('暴雪')).toBeGreaterThan(1)
+    expect(resolveWeatherScale('大雨')).toBeGreaterThan(1)
+    expect(resolveWeatherScale('小雪')).toBeLessThan(1)
+    expect(resolveWeatherScale('多云')).toBe(1)
+    expect(resolveWeatherScale(undefined)).toBe(1)
+  })
+
+  it('renders weather canvas above vignette so natural effects are not darkened by the photo mask', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const stage = render(<WeatherStage city="兰考" now={new Date(2026, 11, 15, 9, 10)} forecastOpen={false} onToggleForecast={() => {}} />)
+    const hero = stage.container.querySelector('.weather-hero')!
+    const vignette = hero.querySelector('.weather-vignette')!
+    const canvas = hero.querySelector('.weather-canvas')!
+    expect(Boolean(vignette.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
   })
 
   it('stops its clock while hidden and synchronizes immediately on wake', () => {

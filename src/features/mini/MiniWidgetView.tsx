@@ -92,8 +92,8 @@ export function MiniWidgetView({ now, city, region, lunarShort, todoCount, weath
     }}
   >
     <ScenePhotos scene={scene} />
-    <WeatherCanvasEngine scene={scene} mini />
     <div className="mini-vignette" aria-hidden="true" />
+    <WeatherCanvasEngine scene={scene} weatherText={weather?.weatherText} mini />
     <div className="mini-fg">
       <div className="mini-top">
         <div className="mini-time-group">
