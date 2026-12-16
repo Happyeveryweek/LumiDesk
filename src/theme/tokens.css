@@ -32,6 +32,7 @@
   --highlight-top: rgba(255, 255, 255, 0.16);
   --shadow-window: 0 24px 56px rgba(0, 0, 0, 0.52), 0 4px 14px rgba(0, 0, 0, 0.32);
   --shadow-capsule: 0 14px 36px rgba(0, 0, 0, 0.46), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-edge: 0 1px 4px rgba(0, 0, 0, 0.28);
   --shadow-kbd: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.48);
 
   --text-primary: #f3f5f9;
@@ -183,6 +184,7 @@
   --highlight-top: rgba(255, 255, 255, 0.85);
   --shadow-window: 0 20px 48px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08);
   --shadow-capsule: 0 12px 28px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
+  --shadow-edge: 0 1px 4px rgba(15, 23, 42, 0.16);
   --shadow-kbd: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 23, 42, 0.14);
 
   --text-primary: #141820;
@@ -224,7 +226,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 :root:not([data-visible="true"]) * { animation-play-state: paused !important; }
 
-/* ========== 右侧 6×72px 贴边触发条窗口（紧贴屏幕最右缘） ========== */
+/* ========== 右侧 3×48px 贴边触发条窗口（8×60px 透明热区，紧贴屏幕最右缘） ========== */
 .edge-trigger-shell {
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: flex-end;
@@ -235,15 +237,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: transparent; border: none; cursor: pointer; user-select: none;
 }
 .edge-trigger-pill {
-  width: 6px; height: 72px; border-radius: 6px 0 0 6px;
+  width: 3px; height: 48px; border-radius: 4px 0 0 4px;
   background: var(--accent); border: 1px solid var(--highlight-top); border-right: none;
-  box-shadow: var(--shadow-capsule); opacity: .92;
-  transition: width var(--motion-fast) var(--ease-fluent), opacity var(--motion-fast) var(--ease-fluent);
+  box-shadow: var(--shadow-edge); opacity: .48;
+  transition: width var(--motion-fast) var(--ease-fluent), height var(--motion-fast) var(--ease-fluent), opacity var(--motion-fast) var(--ease-fluent);
 }
-.edge-trigger-zone:hover .edge-trigger-pill { width: 9px; opacity: 1; }
+.edge-trigger-zone:hover .edge-trigger-pill { width: 6px; height: 52px; opacity: .96; }
 .edge-trigger-zone[data-strip-visible="false"] .edge-trigger-pill { opacity: 0; border-color: transparent; box-shadow: none; }
 .edge-trigger-zone[data-strip-visible="false"]:hover .edge-trigger-pill {
-  width: 7px; opacity: .78; border-color: var(--highlight-top); box-shadow: var(--shadow-capsule);
+  width: 5px; height: 50px; opacity: .78; border-color: var(--highlight-top); box-shadow: var(--shadow-edge);
 }
 
 /* ========== 最小化精简信息小窗（288 × 132 px） ========== */

@@ -41,8 +41,8 @@ pub const MINI_WIDTH: f64 = 288.0;
 pub const MINI_HEIGHT: f64 = 132.0;
 pub const MINI_MARGIN: f64 = 16.0;
 
-pub const EDGE_WIDTH: f64 = 14.0;
-pub const EDGE_HEIGHT: f64 = 84.0;
+pub const EDGE_WIDTH: f64 = 8.0;
+pub const EDGE_HEIGHT: f64 = 60.0;
 pub const EDGE_MIN_RATIO: f64 = 0.12;
 pub const EDGE_MAX_RATIO: f64 = 0.88;
 
@@ -470,8 +470,8 @@ mod tests {
             bottom: 1032,
         };
         let (x, y_mid, w, h) = edge_rect(area, 1.0, 0.5);
-        assert_eq!((x, w, h), (1906, 14, 84));
-        assert!((y_mid - 474).abs() <= 2);
+        assert_eq!((x, w, h), (1912, 8, 60));
+        assert!((y_mid - 486).abs() <= 2);
         let (_, y_top, _, _) = edge_rect(area, 1.0, 0.0);
         let (_, y_bot, _, _) = edge_rect(area, 1.0, 1.0);
         assert!((edge_ratio_from_y(area, 1.0, y_top) - EDGE_MIN_RATIO).abs() < 0.01);

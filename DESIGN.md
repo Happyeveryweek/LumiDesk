@@ -7,7 +7,7 @@
 
 ## 1. 产品形态与核心体验约束
 
-采用**「右侧贴边触发条（`14 × 84 px` / 可见 `6 × 72 px`）↔ 右侧竖向亚克力玻璃栏（`384 px` 自适应高度）↔ 精简信息小窗（`288 × 132 px`）」**三态流体架构（主窗与小窗复用同一个 `main` WebView2，零额外内存开销）：
+采用**「右侧贴边触发条（`8 × 60 px` / 可见 `3 × 48 px`，悬停 `6 × 52 px`）↔ 右侧竖向亚克力玻璃栏（`384 px` 自适应高度）↔ 精简信息小窗（`288 × 132 px`）」**三态流体架构（主窗与小窗复用同一个 `main` WebView2，零额外内存开销）：
 
 | 维度 | 强制设计规范 |
 | --- | --- |
@@ -40,7 +40,7 @@
 flowchart LR
     subgraph Frontend["前端渲染层 · React 19 + TS + Tailwind v4"]
         MainView["主窗口 (main · 384px 侧栏 / 288×132 精简小窗)<br/>实景天气与 3 天预报 · 日历↔月历<br/>快捷启动舱 · 可排序待办 · 滑入抽屉"]
-        EdgeView["贴边热区窗 (edge · 14×84)<br/>悬停/点击呼出 · 上下拖动记位 · 可隐形"]
+        EdgeView["贴边热区窗 (edge · 8×60)<br/>悬停/点击呼出 · 上下拖动记位 · 可隐形"]
         AmbientStore["氛围与轮换引擎 (stores/ambient.ts)<br/>必应纯风景天气池 · 108 句 + 在线语句<br/>隐藏停帧与零耗电定时轮换"]
         Services["src/services/ 强类型 IPC 封装"]
     end
@@ -101,7 +101,7 @@ LumiDesk/
 | --- | --- | --- | --- |
 | `main`（侧栏态 `overlay`） | `384 × 560..804` | 无边框透明、`skipTaskbar`、开启 `dragDropEnabled` | 贴边唤出 / 热键 `Alt + Space` / 托盘点击 |
 | `main`（小窗态 `mini`） | `288 × 132` | 复用同一 WebView2 切换尺寸与可选置顶，自由拖动记忆坐标 | 点击顶栏最小化或托盘「切换精简小窗」 |
-| `edge`（右侧贴边条） | `14 × 84`（视觉 `6 × 72`） | 按需创建、紧贴屏幕右缘、支持上下拖动与彻底隐形热区 | `edgeTriggerEnabled` 开启且主窗隐藏、非独占全屏时 |
+| `edge`（右侧贴边条） | `8 × 60`（视觉 `3 × 48`，悬停 `6 × 52`） | 按需创建、紧贴屏幕右缘、支持上下拖动与彻底隐形热区 | `edgeTriggerEnabled` 开启且主窗隐藏、非独占全屏时 |
 
 ### 关键防坑机制
 1. **后台 0% CPU 与低内存目标**：主窗隐藏后立即广播 `lumi://visibility { visible: false }` 冻结 Canvas、CSS 呼吸动画、时钟与图文轮换计时器，并通知 WebView2 切换 `COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW`；唤出时即时恢复 `IsVisible` 与正常内存目标。
